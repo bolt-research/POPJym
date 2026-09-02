@@ -1,1 +1,1 @@
-"""POPGym JAX test suite."""
+"""POPJym test suite."""

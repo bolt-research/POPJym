@@ -1,7 +1,7 @@
 import jax.numpy as jnp
 import numpy as np
 
-from popgym_jax.envs.concentration import Concentration
+from popjym.envs.concentration import Concentration
 from tests.base_env_test import key_stream
 
 

@@ -1,4 +1,4 @@
-# POPGym in JAX
+# POPJym
 
 [![Tests](https://github.com/bolt-research/POPJym/actions/workflows/tests.yml/badge.svg)](https://github.com/bolt-research/POPJym/actions/workflows/tests.yml)
 [![Python](https://img.shields.io/badge/python-%3E%3D3.10-3776AB.svg)](https://www.python.org/)
@@ -56,7 +56,7 @@ pip install -e .
 The package can also be installed directly from GitHub:
 
 ```bash
-pip install "popgym-jax @ git+https://github.com/bolt-research/POPJym.git"
+pip install "popjym @ git+https://github.com/bolt-research/POPJym.git"
 ```
 
 For GPU or TPU support, install the appropriate JAX build by following the
@@ -68,9 +68,9 @@ Create a registered difficulty variant and run one transition:
 
 ```python
 import jax
-import popgym_jax
+import popjym
 
-env = popgym_jax.make("RepeatPreviousEasy")
+env = popjym.make("RepeatPreviousEasy")
 
 reset_key, action_key, step_key = jax.random.split(jax.random.key(0), 3)
 observation, state = env.reset(reset_key)
@@ -101,9 +101,9 @@ Use `make_gymnax` when integrating with code written around the Gymnax API:
 
 ```python
 import jax
-import popgym_jax
+import popjym
 
-env, env_params = popgym_jax.make_gymnax("LabyrinthEscapeEasy")
+env, env_params = popjym.make_gymnax("LabyrinthEscapeEasy")
 
 reset_key, action_key, step_key = jax.random.split(jax.random.key(0), 3)
 observation, state = env.reset(reset_key, env_params)
@@ -137,9 +137,9 @@ closed over directly by `jax.jit`:
 
 ```python
 import jax
-import popgym_jax
+import popjym
 
-env = popgym_jax.make("CountRecallEasy")
+env = popjym.make("CountRecallEasy")
 reset_fn = jax.jit(env.reset)
 step_fn = jax.jit(env.step)
 
@@ -153,9 +153,9 @@ Use `jax.vmap` to run independent environments in parallel:
 
 ```python
 import jax
-import popgym_jax
+import popjym
 
-env = popgym_jax.make("BattleshipEasy")
+env = popjym.make("BattleshipEasy")
 batch_size = 32
 
 reset_key, action_key, step_key = jax.random.split(jax.random.key(1), 3)
@@ -210,10 +210,10 @@ global registry, its canonical IDs are simply the difficulty class names:
 For example:
 
 ```python
-import popgym_jax
-from popgym_jax.envs.multiarmed_bandit import MultiarmedBandit
+import popjym
+from popjym.envs.multiarmed_bandit import MultiarmedBandit
 
-fixed = popgym_jax.make("MultiarmedBanditMedium")
+fixed = popjym.make("MultiarmedBanditMedium")
 custom = MultiarmedBandit(num_bandits=12, episode_length=256)
 ```
 
@@ -226,14 +226,14 @@ The public environment groups mirror POPGym:
 | `envs.ALL_MEDIUM` | 16 Medium classes |
 | `envs.ALL_HARD` | 16 Hard classes |
 | `envs.ALL` | All 48 fixed difficulty classes |
-| `popgym_jax.ENV_REGISTRY` | Mapping from all 48 registered IDs to classes |
+| `popjym.ENV_REGISTRY` | Mapping from all 48 registered IDs to classes |
 
 List every available ID with:
 
 ```python
-import popgym_jax
+import popjym
 
-for env_id in sorted(popgym_jax.ENV_REGISTRY):
+for env_id in sorted(popjym.ENV_REGISTRY):
     print(env_id)
 ```
 
@@ -247,9 +247,9 @@ and `TupleSpace` implementations:
 
 ```python
 import jax
-import popgym_jax
+import popjym
 
-env = popgym_jax.make("LabyrinthEscapeEasy")
+env = popjym.make("LabyrinthEscapeEasy")
 reset_key, action_key = jax.random.split(jax.random.key(2))
 
 observation, state = env.reset(reset_key)
@@ -264,7 +264,7 @@ assert bool(env.action_space.contains(action))
 ## Project layout
 
 ```text
-popgym_jax/
+popjym/
 ├── core/
 │   ├── deck.py
 │   ├── env.py
@@ -292,13 +292,13 @@ popgym_jax/
 └── registry.py
 ```
 
-The package is named `popgym_jax` so it can coexist with the original `popgym`
+The package is named `popjym` so it can coexist with the original `popgym`
 package. Inside the package, environment files and class names stay aligned
 with upstream wherever practical.
 
 ## Differences from POPGym
 
-| POPGym | POPGym in JAX |
+| POPGym | POPJym |
 |:--|:--|
 | Mutable Gymnasium `Env` objects | Explicit functional PyTree state |
 | NumPy and Gymnasium runtime | JAX-only runtime dependency |
@@ -329,7 +329,7 @@ uv run pytest
 Generate a terminal coverage report with:
 
 ```bash
-uv run pytest --cov=popgym_jax --cov-report=term-missing
+uv run pytest --cov=popjym --cov-report=term-missing
 ```
 
 The suite checks JIT-compiled `reset` and `step` for all 48 registered

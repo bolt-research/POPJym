@@ -1,7 +1,7 @@
 import jax.numpy as jnp
 import numpy as np
 
-from popgym_jax.envs.higher_lower import HigherLower
+from popjym.envs.higher_lower import HigherLower
 from tests.base_env_test import key_stream
 
 

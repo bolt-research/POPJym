@@ -1,14 +1,14 @@
 import jax
 import pytest
 
-import popgym_jax
-from popgym_jax.envs.multiarmed_bandit import MultiarmedBandit
-from popgym_jax.wrappers import GymnaxWrapper
+import popjym
+from popjym.envs.multiarmed_bandit import MultiarmedBandit
+from popjym.wrappers import GymnaxWrapper
 
 
-@pytest.mark.parametrize("env_id", sorted(popgym_jax.ENV_REGISTRY))
+@pytest.mark.parametrize("env_id", sorted(popjym.ENV_REGISTRY))
 def test_gymnax_api_jits_for_every_registered_environment(env_id):
-    env, env_params = popgym_jax.make_gymnax(env_id)
+    env, env_params = popjym.make_gymnax(env_id)
     reset_key, action_key, step_key = jax.random.split(jax.random.key(11), 3)
 
     observation, state = env.reset(reset_key, env_params)
@@ -42,7 +42,7 @@ def test_gymnax_step_auto_resets_and_preserves_done_reason():
 
 
 def test_gymnax_reset_supports_vmap():
-    env, params = popgym_jax.make_gymnax("MultiarmedBanditEasy")
+    env, params = popjym.make_gymnax("MultiarmedBanditEasy")
     keys = jax.random.split(jax.random.key(13), 8)
 
     observations, states = jax.vmap(env.reset, in_axes=(0, None))(keys, params)

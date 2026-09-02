@@ -1,7 +1,7 @@
 import jax.numpy as jnp
 import numpy as np
 
-from popgym_jax.envs.battleship import Battleship
+from popjym.envs.battleship import Battleship
 from tests.base_env_test import key_stream
 
 

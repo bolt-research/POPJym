@@ -1,9 +1,9 @@
 import jax
 import numpy as np
 
-from popgym_jax.envs.position_only_cartpole import PositionOnlyCartPole
-from popgym_jax.envs.position_only_pendulum import PositionOnlyPendulum
-from popgym_jax.envs.velocity_only_cartpole import VelocityOnlyCartPole
+from popjym.envs.position_only_cartpole import PositionOnlyCartPole
+from popjym.envs.position_only_pendulum import PositionOnlyPendulum
+from popjym.envs.velocity_only_cartpole import VelocityOnlyCartPole
 
 
 def test_partial_observation_definitions():

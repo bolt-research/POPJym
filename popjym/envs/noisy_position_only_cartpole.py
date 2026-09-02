@@ -1,6 +1,6 @@
 """Position-only CartPole with Gaussian observation noise."""
 
-from popgym_jax.envs.position_only_cartpole import PositionOnlyCartPole
+from popjym.envs.position_only_cartpole import PositionOnlyCartPole
 
 
 class NoisyPositionOnlyCartPole(PositionOnlyCartPole):

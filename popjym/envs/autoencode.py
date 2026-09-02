@@ -8,9 +8,9 @@ from typing import NamedTuple
 import jax
 import jax.numpy as jnp
 
-from popgym_jax.core.deck import shuffled_deck, suit
-from popgym_jax.core.env import POPGymEnv
-from popgym_jax.core.spaces import Discrete, TupleSpace
+from popjym.core.deck import shuffled_deck, suit
+from popjym.core.env import POPJymEnv
+from popjym.core.spaces import Discrete, TupleSpace
 
 
 class Mode(IntEnum):
@@ -25,7 +25,7 @@ class AutoencodeState(NamedTuple):
     mode: jax.Array
 
 
-class Autoencode(POPGymEnv[AutoencodeState]):
+class Autoencode(POPJymEnv[AutoencodeState]):
     """Observe card suits, then reproduce the sequence in reverse."""
 
     WATCH = int(Mode.WATCH)

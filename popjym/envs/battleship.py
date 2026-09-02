@@ -7,8 +7,8 @@ from typing import NamedTuple
 import jax
 import jax.numpy as jnp
 
-from popgym_jax.core.env import POPGymEnv
-from popgym_jax.core.spaces import Discrete, MultiDiscrete
+from popjym.core.env import POPJymEnv
+from popjym.core.spaces import Discrete, MultiDiscrete
 
 
 class BattleshipState(NamedTuple):
@@ -19,10 +19,8 @@ class BattleshipState(NamedTuple):
     last_obs: jax.Array
 
 
-class Battleship(POPGymEnv[BattleshipState]):
+class Battleship(POPJymEnv[BattleshipState]):
     """Classic Battleship with a hidden board and hit/miss observations."""
-
-    obs_requires_prev_action = True
 
     def __init__(
         self, board_size: int = 10, ship_sizes: tuple[int, ...] = (2, 3, 3, 4)

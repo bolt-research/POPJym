@@ -2,7 +2,7 @@ import jax
 import jax.numpy as jnp
 import pytest
 
-from popgym_jax import envs
+from popjym import envs
 
 
 REPRESENTATIVE_ENVS = [

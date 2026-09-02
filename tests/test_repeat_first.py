@@ -1,6 +1,6 @@
 import numpy as np
 
-from popgym_jax.envs.repeat_first import RepeatFirst
+from popjym.envs.repeat_first import RepeatFirst
 from tests.base_env_test import key_stream
 
 

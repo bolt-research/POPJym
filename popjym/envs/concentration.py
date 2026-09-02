@@ -8,9 +8,9 @@ from typing import NamedTuple
 import jax
 import jax.numpy as jnp
 
-from popgym_jax.core.deck import feature, num_values, shuffled_deck
-from popgym_jax.core.env import POPGymEnv
-from popgym_jax.core.spaces import Discrete, MultiDiscrete
+from popjym.core.deck import feature, num_values, shuffled_deck
+from popjym.core.env import POPJymEnv
+from popjym.core.spaces import Discrete, MultiDiscrete
 
 
 class ConcentrationState(NamedTuple):
@@ -22,10 +22,8 @@ class ConcentrationState(NamedTuple):
     curr_step: jax.Array
 
 
-class Concentration(POPGymEnv[ConcentrationState]):
+class Concentration(POPJymEnv[ConcentrationState]):
     """Match pairs of initially face-down card features."""
-
-    obs_requires_prev_action = True
 
     def __init__(self, num_decks: int = 1, deck_type: str = "ranks"):
         if deck_type not in ("colors", "ranks"):

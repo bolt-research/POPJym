@@ -7,9 +7,9 @@ from typing import NamedTuple
 import jax
 import jax.numpy as jnp
 
-from popgym_jax.core.deck import shuffled_deck, suit
-from popgym_jax.core.env import POPGymEnv
-from popgym_jax.core.spaces import Discrete
+from popjym.core.deck import shuffled_deck, suit
+from popjym.core.env import POPJymEnv
+from popjym.core.spaces import Discrete
 
 
 class RepeatPreviousState(NamedTuple):
@@ -19,7 +19,7 @@ class RepeatPreviousState(NamedTuple):
     t: jax.Array
 
 
-class RepeatPrevious(POPGymEnv[RepeatPreviousState]):
+class RepeatPrevious(POPJymEnv[RepeatPreviousState]):
     """Report the suit observed ``k`` timesteps earlier."""
 
     def __init__(self, num_decks: int = 1, k: int = 4):

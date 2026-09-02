@@ -8,8 +8,8 @@ from typing import NamedTuple
 import jax
 import jax.numpy as jnp
 
-from popgym_jax.core.env import POPGymEnv
-from popgym_jax.core.spaces import Discrete, MultiDiscrete
+from popjym.core.env import POPJymEnv
+from popjym.core.spaces import Discrete, MultiDiscrete
 
 
 class HiddenSquare(IntEnum):
@@ -24,14 +24,12 @@ class MineSweeperState(NamedTuple):
     timestep: jax.Array
 
 
-class MineSweeper(POPGymEnv[MineSweeperState]):
+class MineSweeper(POPJymEnv[MineSweeperState]):
     """Minesweeper with the full board hidden from the agent."""
 
     CLEAR = int(HiddenSquare.CLEAR)
     MINE = int(HiddenSquare.MINE)
     VIEWED = int(HiddenSquare.VIEWED)
-    obs_requires_prev_action = True
-
     def __init__(self, difficulty: str = "easy"):
         settings = {"easy": ((4, 4), 2), "medium": ((6, 6), 6), "hard": ((8, 8), 10)}
         if difficulty not in settings:

@@ -1,7 +1,7 @@
 import jax.numpy as jnp
 import numpy as np
 
-from popgym_jax.envs.minesweeper import MineSweeper
+from popjym.envs.minesweeper import MineSweeper
 from tests.base_env_test import key_stream
 
 

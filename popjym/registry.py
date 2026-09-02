@@ -1,7 +1,9 @@
-"""Convenience construction by environment class name."""
+"""Environment construction by class name."""
 
-from popgym_jax.envs import ALL, ENV_REGISTRY
-from popgym_jax.wrappers import GymnaxWrapper
+from popjym.envs import ALL
+from popjym.wrappers import GymnaxWrapper
+
+ENV_REGISTRY = {env_cls.__name__: env_cls for env_cls in ALL}
 
 
 def make(env_id: str, **kwargs):
@@ -25,4 +27,4 @@ def make_gymnax(env_id: str, **kwargs):
 registered_envs = tuple(sorted(ENV_REGISTRY))
 
 
-__all__ = ["ALL", "ENV_REGISTRY", "make", "make_gymnax", "registered_envs"]
+__all__ = ["ENV_REGISTRY", "make", "make_gymnax", "registered_envs"]

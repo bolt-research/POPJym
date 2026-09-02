@@ -1,7 +1,7 @@
 import jax.numpy as jnp
 import numpy as np
 
-from popgym_jax.envs.count_recall import CountRecall
+from popjym.envs.count_recall import CountRecall
 from tests.base_env_test import key_stream
 
 

@@ -7,9 +7,9 @@ from typing import NamedTuple
 import jax
 import jax.numpy as jnp
 
-from popgym_jax.core.deck import feature, num_values, shuffled_deck
-from popgym_jax.core.env import POPGymEnv
-from popgym_jax.core.spaces import Discrete, MultiDiscrete
+from popjym.core.deck import feature, num_values, shuffled_deck
+from popjym.core.env import POPJymEnv
+from popjym.core.spaces import Discrete, MultiDiscrete
 
 
 class CountRecallState(NamedTuple):
@@ -22,7 +22,7 @@ class CountRecallState(NamedTuple):
     t: jax.Array
 
 
-class CountRecall(POPGymEnv[CountRecallState]):
+class CountRecall(POPJymEnv[CountRecallState]):
     """Answer how often the queried card feature has appeared so far."""
 
     def __init__(

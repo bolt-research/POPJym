@@ -7,8 +7,8 @@ from typing import NamedTuple
 import jax
 import jax.numpy as jnp
 
-from popgym_jax.core.env import POPGymEnv
-from popgym_jax.core.spaces import Discrete
+from popjym.core.env import POPJymEnv
+from popjym.core.spaces import Discrete
 
 
 class BanditState(NamedTuple):
@@ -16,10 +16,8 @@ class BanditState(NamedTuple):
     num_steps: jax.Array
 
 
-class MultiarmedBandit(POPGymEnv[BanditState]):
+class MultiarmedBandit(POPJymEnv[BanditState]):
     """Episodic Bernoulli multi-armed bandits."""
-
-    obs_requires_prev_action = True
 
     def __init__(self, num_bandits: int = 10, episode_length: int = 200):
         self.num_bandits = num_bandits

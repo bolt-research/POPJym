@@ -5,7 +5,7 @@ from __future__ import annotations
 import jax
 import jax.numpy as jnp
 
-from popgym_jax.core.maze import GOAL, NONE, MazeEnv, MazeState
+from popjym.core.maze import GOAL, NONE, MazeEnv, MazeState
 
 
 class LabyrinthEscape(MazeEnv):

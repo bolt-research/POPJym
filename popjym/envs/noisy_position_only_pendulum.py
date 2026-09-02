@@ -1,6 +1,6 @@
 """Position-only Pendulum with Gaussian observation noise."""
 
-from popgym_jax.envs.position_only_pendulum import PositionOnlyPendulum
+from popjym.envs.position_only_pendulum import PositionOnlyPendulum
 
 
 class NoisyPositionOnlyPendulum(PositionOnlyPendulum):

@@ -1,6 +1,6 @@
 import jax.numpy as jnp
 
-from popgym_jax.envs.multiarmed_bandit import MultiarmedBandit
+from popjym.envs.multiarmed_bandit import MultiarmedBandit
 from tests.base_env_test import key_stream
 
 

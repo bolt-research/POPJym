@@ -9,7 +9,7 @@ from typing import Any, Generic, NamedTuple, TypeVar
 import jax
 import jax.numpy as jnp
 
-from popgym_jax.core.env import POPGymEnv
+from popjym.core.env import POPJymEnv
 
 State = TypeVar("State")
 
@@ -21,7 +21,7 @@ class EnvParams(NamedTuple):
 
 
 class GymnaxWrapper(Generic[State]):
-    """Expose a :class:`POPGymEnv` through the Gymnax API contract.
+    """Expose a :class:`POPJymEnv` through the Gymnax API contract.
 
     The wrapped environment remains the source of static configuration. The
     ``params`` argument is accepted to match Gymnax call sites and exposes the
@@ -30,7 +30,7 @@ class GymnaxWrapper(Generic[State]):
     The original flags remain available in ``info``.
     """
 
-    def __init__(self, env: POPGymEnv[State]):
+    def __init__(self, env: POPJymEnv[State]):
         self._env = env
 
     def __getattr__(self, name: str) -> Any:
@@ -114,18 +114,9 @@ class GymnaxWrapper(Generic[State]):
         )
         reset_observation, reset_state = self.reset_env(reset_key, params)
 
-        state = jax.tree.map(
-            lambda reset_value, step_value: jax.lax.select(
-                done, reset_value, step_value
-            ),
-            reset_state,
-            step_state,
-        )
-        observation = jax.tree.map(
-            lambda reset_value, step_value: jax.lax.select(
-                done, reset_value, step_value
-            ),
-            reset_observation,
-            observation,
-        )
+        def select(reset_value, step_value):
+            return jax.lax.select(done, reset_value, step_value)
+
+        state = jax.tree.map(select, reset_state, step_state)
+        observation = jax.tree.map(select, reset_observation, observation)
         return observation, state, reward, done, info

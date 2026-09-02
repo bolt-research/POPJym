@@ -8,8 +8,8 @@ from typing import NamedTuple
 import jax
 import jax.numpy as jnp
 
-from popgym_jax.core.env import POPGymEnv
-from popgym_jax.core.spaces import Discrete, MultiDiscrete
+from popjym.core.env import POPJymEnv
+from popjym.core.spaces import Discrete, MultiDiscrete
 
 class Explored(IntEnum):
     NO = 0
@@ -137,10 +137,8 @@ def generate_maze(key: jax.Array, logical_height: int, logical_width: int):
     return grid, start, goal
 
 
-class MazeEnv(POPGymEnv[MazeState]):
+class MazeEnv(POPJymEnv[MazeState]):
     """Base class shared by POPGym's two navigation environments."""
-
-    obs_requires_prev_action = True
 
     def __init__(self, maze_dims: tuple[int, int] = (10, 10), episode_length: int = 1024):
         if maze_dims[0] % 2 or maze_dims[1] % 2:

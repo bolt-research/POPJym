@@ -607,7 +607,7 @@ wheels = [
 ]
 
 [[package]]
-name = "popgym-jax"
+name = "popjym"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [

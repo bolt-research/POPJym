@@ -7,9 +7,9 @@ from typing import NamedTuple
 import jax
 import jax.numpy as jnp
 
-from popgym_jax.core.deck import shuffled_deck, suit
-from popgym_jax.core.env import POPGymEnv
-from popgym_jax.core.spaces import Discrete
+from popjym.core.deck import shuffled_deck, suit
+from popjym.core.env import POPJymEnv
+from popjym.core.spaces import Discrete
 
 
 class RepeatFirstState(NamedTuple):
@@ -19,7 +19,7 @@ class RepeatFirstState(NamedTuple):
     t: jax.Array
 
 
-class RepeatFirst(POPGymEnv[RepeatFirstState]):
+class RepeatFirst(POPJymEnv[RepeatFirstState]):
     """Report the first observed suit at every timestep."""
 
     def __init__(self, num_decks: int = 1):

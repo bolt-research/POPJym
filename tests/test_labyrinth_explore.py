@@ -1,7 +1,7 @@
 import jax.numpy as jnp
 import numpy as np
 
-from popgym_jax.envs.labyrinth_explore import LabyrinthExplore
+from popjym.envs.labyrinth_explore import LabyrinthExplore
 from tests.base_env_test import key_stream
 
 

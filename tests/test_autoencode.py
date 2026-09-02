@@ -1,8 +1,8 @@
 import jax.numpy as jnp
 import numpy as np
 
-from popgym_jax import make
-from popgym_jax.envs.autoencode import (
+from popjym import make
+from popjym.envs.autoencode import (
     Autoencode,
     AutoencodeEasy,
     AutoencodeHard,

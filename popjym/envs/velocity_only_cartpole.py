@@ -1,6 +1,6 @@
 """A partially observable CartPole exposing velocities but not positions."""
 
-from popgym_jax.envs.position_only_cartpole import _CartPole
+from popjym.envs.position_only_cartpole import _CartPole
 
 
 class VelocityOnlyCartPole(_CartPole):

@@ -8,8 +8,8 @@ from typing import NamedTuple
 import jax
 import jax.numpy as jnp
 
-from popgym_jax.core.env import POPGymEnv
-from popgym_jax.core.spaces import Box, Discrete
+from popjym.core.env import POPJymEnv
+from popjym.core.spaces import Box, Discrete
 
 
 class CartPoleState(NamedTuple):
@@ -17,7 +17,7 @@ class CartPoleState(NamedTuple):
     num_steps: jax.Array
 
 
-class _CartPole(POPGymEnv[CartPoleState]):
+class _CartPole(POPJymEnv[CartPoleState]):
     gravity = 9.8
     masscart = 1.0
     masspole = 0.1

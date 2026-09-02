@@ -7,8 +7,8 @@ from typing import NamedTuple
 import jax
 import jax.numpy as jnp
 
-from popgym_jax.core.env import POPGymEnv
-from popgym_jax.core.spaces import Box
+from popjym.core.env import POPJymEnv
+from popjym.core.spaces import Box
 
 
 class PendulumState(NamedTuple):
@@ -20,7 +20,7 @@ def _angle_normalize(theta: jax.Array) -> jax.Array:
     return ((theta + jnp.pi) % (2 * jnp.pi)) - jnp.pi
 
 
-class PositionOnlyPendulum(POPGymEnv[PendulumState]):
+class PositionOnlyPendulum(POPJymEnv[PendulumState]):
     """Pendulum observations without angular velocity."""
 
     max_speed = 8.0

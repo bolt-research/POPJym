@@ -7,9 +7,9 @@ from typing import NamedTuple
 import jax
 import jax.numpy as jnp
 
-from popgym_jax.core.deck import rank, shuffled_deck
-from popgym_jax.core.env import POPGymEnv
-from popgym_jax.core.spaces import Discrete
+from popjym.core.deck import rank, shuffled_deck
+from popjym.core.env import POPJymEnv
+from popjym.core.spaces import Discrete
 
 
 class HigherLowerState(NamedTuple):
@@ -19,7 +19,7 @@ class HigherLowerState(NamedTuple):
     t: jax.Array
 
 
-class HigherLower(POPGymEnv[HigherLowerState]):
+class HigherLower(POPJymEnv[HigherLowerState]):
     """Predict whether the next card rank is higher or lower."""
 
     def __init__(self, num_decks: int = 1):

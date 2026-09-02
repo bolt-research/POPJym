@@ -1,7 +1,7 @@
 import jax.numpy as jnp
 import numpy as np
 
-from popgym_jax.envs.repeat_previous import RepeatPrevious
+from popjym.envs.repeat_previous import RepeatPrevious
 from tests.base_env_test import key_stream
 
 

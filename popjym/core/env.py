@@ -1,4 +1,4 @@
-"""Common protocol for functional POPGym environments."""
+"""Common protocol for functional POPJym environments."""
 
 from __future__ import annotations
 
@@ -10,14 +10,13 @@ import jax
 State = TypeVar("State")
 
 
-class POPGymEnv(ABC, Generic[State]):
+class POPJymEnv(ABC, Generic[State]):
     """A stateless environment object whose episode data lives in a PyTree.
 
     Environment instances contain configuration only. ``reset`` and ``step``
     are pure functions and can be closed over directly by :func:`jax.jit`.
     """
 
-    obs_requires_prev_action = False
     max_episode_length: int
     observation_space: Any
     action_space: Any

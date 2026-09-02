@@ -1,7 +1,7 @@
 import jax
 import jax.numpy as jnp
 
-from popgym_jax.core.deck import color, rank, shuffled_deck, suit
+from popjym.core.deck import color, rank, shuffled_deck, suit
 
 
 def test_deck_contains_unique_cards_and_expected_features():

@@ -3,8 +3,8 @@ from collections import deque
 import jax.numpy as jnp
 import numpy as np
 
-from popgym_jax.core.maze import GOAL, OBSTACLE
-from popgym_jax.envs.labyrinth_escape import LabyrinthEscape
+from popjym.core.maze import GOAL, OBSTACLE
+from popjym.envs.labyrinth_escape import LabyrinthEscape
 from tests.base_env_test import key_stream
 
 
