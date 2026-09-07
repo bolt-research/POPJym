@@ -359,6 +359,36 @@ episodes. Evaluation uses a deterministic policy with fresh memory. Use a
 new output directory for each run. Checkpoints contain model weights; they
 do not resume optimizer or rollout state.
 
+### W&B logging
+
+Enable optional Weights & Biases logging with the `wandb` extra and `--wandb`:
+
+```bash
+uv sync --extra baselines --extra wandb
+uv run --extra baselines --extra wandb wandb login
+uv run --extra baselines --extra wandb popjym-ppo \
+  --env RepeatFirstEasy --memory GRU \
+  --wandb --wandb-project popjym --wandb-name repeat-first-gru
+```
+
+Use `--wandb-entity YOUR_TEAM` to select a team. W&B is disabled by default.
+The only custom metrics sent to W&B are:
+
+- `timesteps`: cumulative environment transitions across all parallel environments.
+- `episode_return`: mean undiscounted return of episodes completed in the current
+  rollout, plotted against `timesteps` using W&B's
+  [custom axis API](https://docs.wandb.ai/models/track/log/customize-logging-axes).
+
+Each PPO update logs `timesteps`. If no episode finishes during that rollout,
+`episode_return` is omitted until an observed return is available. `--log-every`
+controls console output; W&B records every update. System statistics, console
+capture, and code tracking are disabled, and checkpoints remain in the local
+output directory. Set `WANDB_MODE=offline` before the training command to save
+W&B data locally under `<output>/wandb/` without logging in or uploading.
+Runs are finalized on normal completion and on exceptions.
+
+### Python API
+
 Python API and checkpoint evaluation:
 
 ```python
@@ -381,8 +411,8 @@ validation runs are not tuned benchmark results for every task/model.
 
 ### Temporary reproduction notes (September 7, 2026)
 
-This snapshot records the initial implementation checks and PPO learning run
-for future updates. The run used the Equinox/memax baseline implemented here;
+This snapshot records the latest implementation checks and the initial PPO
+learning run for future updates. The run used the Equinox/memax baseline implemented here;
 it does not reproduce the historical RLlib baseline's published scores.
 The exact configuration and measurements are saved in
 [ppo-validation.json](docs/ppo-validation.json), and the environment comparison
@@ -390,13 +420,26 @@ is documented in the [upstream parity audit](docs/upstream-parity.md).
 
 | Validation | Observed result |
 |:--|:--|
-| Full suite with optional dependencies | 319 tests passed |
-| Core-only installation | 221 tests passed; 2 optional test modules skipped |
+| Full suite with optional dependencies (macOS CPU) | 325 tests passed |
+| Core-only installation (macOS CPU) | 224 tests passed; 2 optional test modules skipped |
 | Core dependency isolation | Imported and tested with Gymnasium, Gymnax, Flax, Equinox, and memax absent |
 | POPGym parity | All 48 difficulty variants' spaces/metadata and complete trajectories for all 16 environment families passed differential checks |
 | Memory integration | All 25 memax models passed sequence/online equivalence and episode-reset tests |
 | PPO updates | Passed with GRU, LSTM, LRU, and FFM across discrete, MultiDiscrete, and continuous actions |
 | Packaging and outputs | Wheel/sdist builds, checkpoint round-trip, CLI training, and evaluation completed successfully |
+| W&B logging | SDK 0.29.0 offline CLI run recorded only `timesteps` and `episode_return` as custom metrics, with no system-statistics records; disabled/missing-dependency and failure cleanup paths passed tests |
+
+The reported Linux CI failure in MineSweeper was reproduced locally using
+aligned NumPy buffers: `jnp.asarray` shared the reference board, so the
+reference's mutable step changed the JAX initial state before its own step.
+The comparison now takes explicit copies of all synchronized reference arrays.
+The added regression fails before that fix and passes afterward. The full-suite
+counts above are local verification; they do not represent a new GitHub Actions run.
+
+The W&B smoke run used two environments and two 32-step rollouts. It logged
+`timesteps=64` without a return because no episode had ended, then
+`timesteps=128` with the mean return of the two completed episodes. Checkpoint
+saving, evaluation, and W&B run finalization also completed successfully.
 
 The learning run used **RepeatFirstEasy**, **GRU**, and **seed 0** on CPU
 (`TFRT_CPU_0`), with JAX **0.6.2**, Equinox **0.13.8**, Optax **0.2.8**, and
@@ -456,6 +499,7 @@ popjym/
 │   │   └── trainer.py
 │   ├── agent.py          # Compatibility imports
 │   ├── evaluation.py
+│   ├── tracking.py
 │   └── train.py
 ├── core/
 │   ├── deck.py

@@ -52,56 +52,94 @@ def test_all_difficulty_spaces_and_metadata_match_upstream(env_id):
 
 
 def synchronize(env, ref, obs, state):
+    # Own the initial buffers: upstream step() mutates its NumPy arrays in place.
+    # jnp.asarray can alias aligned CPU buffers, so explicitly request copies.
     name = type(env).__name__
     if name in ("RepeatFirst", "RepeatPrevious", "HigherLower", "Autoencode"):
-        state = state._replace(deck=jnp.asarray(ref.deck.idx, jnp.int32))
+        state = state._replace(deck=jnp.array(ref.deck.idx, jnp.int32, copy=True))
     if name == "RepeatFirst":
         state = state._replace(
-            first=jnp.int32(obs), dealt_counts=jnp.asarray(ref.dealt_cards, jnp.int32)
+            first=jnp.int32(obs),
+            dealt_counts=jnp.array(ref.dealt_cards, jnp.int32, copy=True),
         )
     elif name == "RepeatPrevious":
         state = state._replace(
             history=state.history.at[0].set(obs),
-            dealt_counts=jnp.asarray(ref.dealt_cards, jnp.int32),
+            dealt_counts=jnp.array(ref.dealt_cards, jnp.int32, copy=True),
         )
     elif name == "HigherLower":
         state = state._replace(
-            current_rank=jnp.int32(obs), rank_counts=jnp.asarray(ref.state, jnp.int32)
+            current_rank=jnp.int32(obs),
+            rank_counts=jnp.array(ref.state, jnp.int32, copy=True),
         )
     elif name == "CountRecall":
         state = state._replace(
-            value_deck=jnp.asarray(ref.value_deck.idx, jnp.int32),
-            query_deck=jnp.asarray(ref.query_deck.idx, jnp.int32),
-            counts=jnp.asarray(ref.counts, jnp.int32),
-            query_counts=jnp.asarray(ref.query_counts, jnp.int32),
+            value_deck=jnp.array(ref.value_deck.idx, jnp.int32, copy=True),
+            query_deck=jnp.array(ref.query_deck.idx, jnp.int32, copy=True),
+            counts=jnp.array(ref.counts, jnp.int32, copy=True),
+            query_counts=jnp.array(ref.query_counts, jnp.int32, copy=True),
             query=jnp.int32(ref.query),
-            last_obs=jnp.asarray(obs, jnp.int32),
+            last_obs=jnp.array(obs, jnp.int32, copy=True),
         )
     elif name == "Battleship":
-        state = state._replace(board=jnp.asarray(ref.board, bool))
+        state = state._replace(board=jnp.array(ref.board, bool, copy=True))
     elif name == "MineSweeper":
         state = state._replace(
-            hidden_grid=jnp.asarray(ref.hidden_grid),
-            neighbor_grid=jnp.asarray(ref.neighbor_grid),
+            hidden_grid=jnp.array(ref.hidden_grid, copy=True),
+            neighbor_grid=jnp.array(ref.neighbor_grid, copy=True),
         )
     elif name == "Concentration":
-        state = state._replace(card_values=jnp.asarray(ref.state, jnp.int32))
+        state = state._replace(card_values=jnp.array(ref.state, jnp.int32, copy=True))
     elif name == "MultiarmedBandit":
-        state = state._replace(bandits=jnp.asarray(ref.bandits))
+        state = state._replace(bandits=jnp.array(ref.bandits, copy=True))
     elif "CartPole" in name or "Pendulum" in name:
         state = state._replace(
-            physical=jnp.asarray(ref.state, jnp.float32), last_obs=jnp.asarray(obs)
+            physical=jnp.array(ref.state, jnp.float32, copy=True),
+            last_obs=jnp.array(obs, copy=True),
         )
         if name == "VelocityOnlyCartPole":
             # Deliberate correction: upstream reset emits positions instead.
             state = state._replace(last_obs=state.physical[jnp.array([1, 3])])
     elif name.startswith("Labyrinth"):
         state = state._replace(
-            grid=jnp.asarray(ref.maze.grid, jnp.int32),
-            explored=jnp.asarray(ref.explored, bool),
-            position=jnp.asarray(ref.position, jnp.int32),
+            grid=jnp.array(ref.maze.grid, jnp.int32, copy=True),
+            explored=jnp.array(ref.explored, bool, copy=True),
+            position=jnp.array(ref.position, jnp.int32, copy=True),
         )
     return state
+
+
+def test_minesweeper_reference_mutation_does_not_change_synchronized_state():
+    env, ref = envs.MineSweeper(), popgym.envs.MineSweeper()
+    obs, _ = ref.reset(seed=17)
+    # Aligned NumPy buffers allow CPU JAX to share storage with jnp.asarray.
+    # Force that layout instead of depending on the host allocator or OS.
+    for name in ("hidden_grid", "neighbor_grid"):
+        original = getattr(ref, name)
+        storage = np.empty(original.nbytes + 256, dtype=np.uint8)
+        offset = -storage.ctypes.data % 256
+        aligned = storage[offset : offset + original.nbytes].view(original.dtype)
+        aligned = aligned.reshape(original.shape)
+        aligned[:] = original
+        setattr(ref, name, aligned)
+    _, state = env.reset(jax.random.key(3))
+    state = jax.block_until_ready(synchronize(env, ref, obs, state))
+    hidden = np.array(state.hidden_grid, copy=True)
+    neighbors = np.array(state.neighbor_grid, copy=True)
+    action = np.argwhere(ref.hidden_grid == 0)[0]
+
+    expected, reward, terminated, truncated, _ = ref.step(action)
+    np.testing.assert_array_equal(state.hidden_grid, hidden)
+    actual, _, r, term, trunc, _ = jax.jit(env.step)(
+        jax.random.key(100), state, jnp.asarray(action)
+    )
+    assert_tree_close(actual, expected)
+    assert_tree_close(r, reward)
+    assert bool(term) == terminated
+    assert bool(trunc) == truncated
+
+    ref.neighbor_grid.fill(-1)
+    np.testing.assert_array_equal(state.neighbor_grid, neighbors)
 
 
 class SharedDraw:

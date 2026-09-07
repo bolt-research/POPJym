@@ -25,6 +25,7 @@ baselines = [
   "memax[equinox] @ git+https://github.com/smorad/memax.git@53d942479e0ae3c65671db1cdb42b2ddafa87b1c",
 ]
 reference = ["popgym[navigation]==1.0.7", "gymnax>=1.0.0"]
+wandb = ["wandb>=0.19.0"]
 
 [project.scripts]
 popjym-ppo = "popjym.baselines.train:main"

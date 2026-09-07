@@ -29,6 +29,15 @@ noise are synchronized too. Comparisons cover observations, rewards, both
 termination flags, privileged state, and transition info. Floating-point
 control dynamics use tolerances for float32 arithmetic.
 
+The initial arrays are explicitly copied with `jnp.array(..., copy=True)`.
+On CPU, `jnp.asarray` can share an aligned NumPy buffer with the mutable
+reference environment. This caused a Linux CI failure in MineSweeper: the
+reference's first clear-square move also changed the JAX initial board to
+VIEWED, making the native step report the repeated-square penalty
+(`-0.04166667`) instead of the first-visit reward (`0.07142857`). A regression
+test uses aligned buffers to reproduce this independently of host allocation
+and verifies that reference mutations cannot change the synchronized state.
+
 | Families | Verified behavior |
 | --- | --- |
 | Autoencode | Watch/play transition, reverse recall, blank play observations, terminal last card, normalized reward. |

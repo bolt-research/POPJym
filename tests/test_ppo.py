@@ -1,3 +1,8 @@
+import json
+import sys
+from types import SimpleNamespace
+from unittest.mock import MagicMock, Mock, call
+
 import jax
 import jax.numpy as jnp
 import numpy as np
@@ -132,3 +137,89 @@ def test_continuous_actions_and_log_density_are_consistent():
 def test_invalid_sequence_minibatch_config():
     with pytest.raises(ValueError, match="whole sequences"):
         PPOConfig(num_envs=3, num_minibatches=2)
+
+
+@pytest.mark.parametrize("track", [False, True])
+def test_cli_logs_only_timesteps_and_completed_episode_returns(
+    track, monkeypatch, tmp_path
+):
+    from popjym.baselines.train import main
+
+    run = MagicMock()
+    run.__enter__.return_value = run
+    sdk = SimpleNamespace(init=Mock(return_value=run), Settings=Mock())
+    monkeypatch.setitem(sys.modules, "wandb", sdk if track else None)
+    args = [
+        "--env",
+        "RepeatFirstEasy",
+        "--memory",
+        "GRU",
+        "--num-envs",
+        "2",
+        "--num-steps",
+        "32",
+        "--total-timesteps",
+        "128",
+        "--num-minibatches",
+        "1",
+        "--update-epochs",
+        "1",
+        "--hidden-size",
+        "8",
+        "--eval-episodes",
+        "1",
+        "--log-every",
+        "3",
+        "--output",
+        str(tmp_path),
+    ]
+    if track:
+        args.extend(
+            [
+                "--wandb",
+                "--wandb-project",
+                "test-project",
+                "--wandb-entity",
+                "test-team",
+                "--wandb-name",
+                "test-run",
+            ]
+        )
+    main(args)
+    metrics = [
+        json.loads(line)
+        for line in (tmp_path / "metrics.jsonl").read_text().splitlines()
+    ]
+    assert [row["timesteps"] for row in metrics] == [64, 128]
+    assert metrics[0]["completed_episodes"] == 0
+    assert metrics[0]["episode_return_mean"] is None
+    assert metrics[1]["completed_episodes"] == 2
+    assert (tmp_path / "model.eqx").is_file()
+    assert (tmp_path / "evaluation.json").is_file()
+    if track:
+        run.log.assert_has_calls(
+            [
+                call({"timesteps": 64}),
+                call(
+                    {
+                        "timesteps": 128,
+                        "episode_return": metrics[1]["episode_return_mean"],
+                    }
+                ),
+            ]
+        )
+        assert run.log.call_count == 2
+        run.define_metric.assert_has_calls(
+            [
+                call("timesteps"),
+                call("episode_return", step_metric="timesteps"),
+            ]
+        )
+        options = sdk.init.call_args.kwargs
+        assert options["project"] == "test-project"
+        assert options["entity"] == "test-team"
+        assert options["name"] == "test-run"
+        assert options["dir"] == str(tmp_path)
+        run.__exit__.assert_called_once_with(None, None, None)
+    else:
+        sdk.init.assert_not_called()

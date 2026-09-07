@@ -21,6 +21,7 @@ baselines/
 │   ├── advantages.py     # GAE with termination/truncation handling
 │   └── trainer.py        # Initialization, clipped losses, Optax updates
 ├── evaluation.py         # Complete episodes with fresh recurrent state
+├── tracking.py           # Optional W&B run lifecycle and metric axes
 ├── train.py              # CLI, training loop, metrics, checkpoints
 └── agent.py              # Compatibility imports for the original agent API
 ```
@@ -49,6 +50,7 @@ baselines/
 | Change advantage estimation | `ppo/advantages.py` |
 | Change the PPO objective or optimizer | `ppo/trainer.py` |
 | Change evaluation behavior | `evaluation.py` |
+| Configure optional W&B runs and metric axes | `tracking.py` |
 | Add CLI options, logging, or run outputs | `train.py` |
 
 Additional algorithms can live alongside `ppo/` and reuse `agents/` and
@@ -70,6 +72,9 @@ The original training commands are also retained:
 ```bash
 uv run --extra baselines popjym-ppo --env RepeatFirstEasy --memory GRU
 uv run --extra baselines python -m popjym.baselines.train --help
+# Optional W&B: only timesteps and completed-episode mean return
+uv run --extra baselines --extra wandb popjym-ppo \
+  --env RepeatFirstEasy --memory GRU --wandb --wandb-project popjym
 ```
 
 Install the `baselines` extra before importing agents or trainers. Importing
