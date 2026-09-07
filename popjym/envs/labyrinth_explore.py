@@ -17,8 +17,12 @@ class LabyrinthExplore(MazeEnv):
 
     def reset(self, key: jax.Array):
         state = self._reset_maze(key)
-        state = state._replace(grid=jnp.where(state.grid == GOAL, FREE, state.grid))
+        # mazelib only records entrance coordinates; Explore never opens the exit.
+        state = state._replace(grid=jnp.where(state.grid == GOAL, OBSTACLE, state.grid))
         return self._observation(state, NONE), state
+
+    def is_terminated(self, state):
+        return jnp.all((state.grid != OBSTACLE) == state.explored)
 
     def step(self, key: jax.Array, state: MazeState, action):
         del key
@@ -26,7 +30,9 @@ class LabyrinthExplore(MazeEnv):
         new_square = ~state.explored[position[0], position[1]]
         explored = state.explored.at[position[0], position[1]].set(True)
         curr_step = state.curr_step + 1
-        next_state = MazeState(state.grid, explored, position, curr_step)
+        next_state = MazeState(
+            state.grid, explored, position, curr_step, jnp.asarray(action, jnp.int32)
+        )
         reward = jnp.where(
             new_square, 1.0 / jnp.sum(state.grid == FREE), self.neg_reward_scale
         ).astype(jnp.float32)

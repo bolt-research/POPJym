@@ -7,6 +7,9 @@ on:
 jobs:
   pytest:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        dependencies: [core, all]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -15,5 +18,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: uv sync --locked
-      - run: uv run pytest
+      - if: matrix.dependencies == 'core'
+        run: uv sync --locked
+      - if: matrix.dependencies == 'all'
+        run: uv sync --locked --all-extras
+      - run: uv run --no-sync pytest

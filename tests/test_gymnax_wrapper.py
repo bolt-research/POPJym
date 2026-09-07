@@ -50,3 +50,30 @@ def test_gymnax_reset_supports_vmap():
     assert observations.shape == (8,)
     assert states.bandits.shape == (8, 10)
     assert states.num_steps.shape == (8,)
+
+
+def test_custom_limit_and_final_observation():
+    env, params = popjym.make_gymnax("RepeatFirstEasy")
+    params = params.replace(max_steps_in_episode=1)
+    _, state = env.reset(jax.random.key(1), params)
+    _, raw_state, _, done, info = env.step_env(jax.random.key(2), state, 0, params)
+    assert bool(done) and bool(info["truncated"]) and not bool(info["terminated"])
+    assert bool(env.is_terminal(raw_state, params))
+    obs, state, _, done, info = env.step(jax.random.key(2), state, 0, params)
+    assert bool(done) and int(env.elapsed_steps(state)) == 0
+    assert bool(env.state_space(params).contains(env.get_state(state, params)))
+    assert "final_observation" in info and float(info["discount"]) == 1.0
+    assert bool((env.get_obs(state, params) == obs).all())
+
+
+def test_gymnax_v1_six_values_and_natural_terminal_helper():
+    env, params = popjym.make_gymnax("MultiarmedBanditEasy", api_version="v1")
+    params = params.replace(max_steps_in_episode=1)
+    _, state = env.reset(jax.random.key(1), params)
+    _, raw_state, _, term, info = env.step_env(jax.random.key(2), state, 0, params)
+    assert not bool(term) and bool(info["truncated"])
+    assert not bool(env.is_terminal(raw_state, params))
+    assert bool(env.is_truncated(raw_state, params))
+    _, state, _, term, trunc, info = env.step(jax.random.key(2), state, 0, params)
+    assert not bool(term) and bool(trunc)
+    assert int(state.num_steps) == 0

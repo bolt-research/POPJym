@@ -17,10 +17,10 @@ def make(env_id: str, **kwargs):
     return env_cls(**kwargs)
 
 
-def make_gymnax(env_id: str, **kwargs):
+def make_gymnax(env_id: str, *, api_version: str = "legacy", **kwargs):
     """Construct a Gymnax-compatible environment and its default parameters."""
 
-    env = GymnaxWrapper(make(env_id, **kwargs))
+    env = GymnaxWrapper(make(env_id, **kwargs), api_version=api_version)
     return env, env.default_params
 
 

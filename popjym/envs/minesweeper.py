@@ -22,14 +22,19 @@ class MineSweeperState(NamedTuple):
     hidden_grid: jax.Array
     neighbor_grid: jax.Array
     timestep: jax.Array
+    last_obs: jax.Array
+    hit_mine: jax.Array
 
 
 class MineSweeper(POPJymEnv[MineSweeperState]):
     """Minesweeper with the full board hidden from the agent."""
 
+    obs_requires_prev_action = True
+
     CLEAR = int(HiddenSquare.CLEAR)
     MINE = int(HiddenSquare.MINE)
     VIEWED = int(HiddenSquare.VIEWED)
+
     def __init__(self, difficulty: str = "easy"):
         settings = {"easy": ((4, 4), 2), "medium": ((6, 6), 6), "hard": ((8, 8), 10)}
         if difficulty not in settings:
@@ -41,6 +46,23 @@ class MineSweeper(POPJymEnv[MineSweeperState]):
         self.bad_action_reward_scale = -0.5 / (self.max_episode_length - 2)
         self.observation_space = Discrete(min(self.num_mines + 1, 10))
         self.action_space = MultiDiscrete(self.dims)
+        self.state_space = MultiDiscrete((3,) * (self.dims[0] * self.dims[1]))
+
+    def get_state(self, state):
+        return state.hidden_grid.reshape(-1)
+
+    def get_obs(self, state):
+        return state.last_obs
+
+    def elapsed_steps(self, state):
+        return state.timestep
+
+    def is_terminated(self, state):
+        # Mine hits do not mark the board; the observation alone is ambiguous.
+        return state.hit_mine | jnp.all(state.hidden_grid != self.CLEAR)
+
+    def is_truncated(self, state):
+        return (state.timestep >= self.max_episode_length) & ~self.is_terminated(state)
 
     def reset(self, key: jax.Array):
         size = self.dims[0] * self.dims[1]
@@ -51,10 +73,12 @@ class MineSweeper(POPJymEnv[MineSweeperState]):
         neighbors = jnp.zeros(self.dims, dtype=jnp.int8)
         for dy in range(3):
             for dx in range(3):
-                neighbors = neighbors + padded[
-                    dy : dy + self.dims[0], dx : dx + self.dims[1]
-                ]
-        return jnp.int32(0), MineSweeperState(hidden, neighbors, jnp.int32(0))
+                neighbors = (
+                    neighbors + padded[dy : dy + self.dims[0], dx : dx + self.dims[1]]
+                )
+        return jnp.int32(0), MineSweeperState(
+            hidden, neighbors, jnp.int32(0), jnp.int32(0), jnp.bool_(False)
+        )
 
     def step(self, key: jax.Array, state: MineSweeperState, action):
         del key
@@ -78,7 +102,7 @@ class MineSweeper(POPJymEnv[MineSweeperState]):
         obs = state.neighbor_grid[y, x].astype(jnp.int32)
         return (
             obs,
-            MineSweeperState(hidden, state.neighbor_grid, timestep),
+            MineSweeperState(hidden, state.neighbor_grid, timestep, obs, is_mine),
             reward,
             terminated,
             truncated,

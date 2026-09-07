@@ -14,9 +14,8 @@ functional interface designed for `jax.jit`, `jax.vmap`, and `jax.lax.scan`.
 The port currently tracks upstream commit
 [`410d5aa`](https://github.com/proroklab/popgym/commit/410d5aa626dae8024f498354d8781a0d1870c399).
 
-> **Scope:** environments and the core utilities required to run them. This
-> repository does not include baselines, models, training algorithms, or
-> Gymnasium wrappers.
+The optional PPO baseline uses Equinox and
+[memax](https://github.com/smorad/memax) recurrent models.
 
 ## Highlights
 
@@ -26,12 +25,14 @@ The port currently tracks upstream commit
 - **Pure functional API:** randomness is controlled with explicit PRNG keys.
 - **Compilation and batching:** `reset` and `step` work with `jax.jit` and
   `jax.vmap`.
-- **Gymnax-compatible adapter:** optional five-value steps, parameter arguments,
+- **Gymnax-compatible adapter:** legacy five-value or Gymnax 1.x six-value steps, parameter arguments,
   and automatic reset without adding Gymnax as a dependency.
 - **Minimal runtime:** JAX is the only direct dependency; Gymnasium, Gymnax,
   and `mazelib` are not required.
 - **Familiar organization:** environment modules and registration groups follow
   the structure of the original POPGym repository.
+- **Recurrent PPO:** sequence minibatches, 25 memax memory models, categorical
+  and bounded continuous policies, checkpoints, and evaluation.
 
 ## Installation
 
@@ -95,6 +96,31 @@ The caller owns the returned `state` and supplies a fresh PRNG key whenever
 randomness is required. The native API does not reset automatically at the end
 of an episode, and `terminated` remains distinct from `truncated`.
 
+Spaces are attributes on native environments:
+
+```python
+env.observation_space
+env.action_space
+env.state_space
+assert env.state_space.contains(env.get_state(state))
+assert env.observation_space.contains(env.get_obs(state))
+features = popjym.flatten(env.observation_space, observation)
+```
+
+`get_state(state)` returns the privileged state defined by POPGym. The full
+simulator PyTree returned by `reset/step` also stores implementation data such
+as deck order and counters. `get_obs(state)` retrieves the last observation,
+including its sampled sensor noise. Both methods support JIT and vmap.
+
+Other common utilities are `name`, `unwrapped`, `num_actions`,
+`observation_size`, `elapsed_steps(state)`, `is_terminated(state)`,
+`is_truncated(state)`, `is_terminal(state)`, and `discount(state)`.
+`num_actions` is the categorical cardinality (the product for MultiDiscrete),
+or the number of continuous action coordinates for Box. `observation_size`
+is the flat feature count, including one-hot categorical encodings.
+`discount` is zero only at natural termination; time limits retain bootstrap.
+`observability_level` and `obs_requires_prev_action` match POPGym metadata.
+
 ## Gymnax-compatible API
 
 Use `make_gymnax` when integrating with code written around the Gymnax API:
@@ -113,7 +139,7 @@ observation, state, reward, done, info = env.step(
 )
 ```
 
-The adapter follows the commonly used Gymnax contract:
+The default adapter preserves the legacy Gymnax contract:
 
 ```text
 env, env_params = make_gymnax(name)
@@ -122,13 +148,32 @@ step(key, state, action, env_params)
     -> observation, next_state, reward, done, info
 action_space(env_params)
 observation_space(env_params)
+state_space(env_params)
 ```
 
-As in Gymnax, `step` automatically resets the environment when `done` is true.
-The returned `info` still contains separate `terminated` and `truncated` flags.
-`env_params` describes the fixed environment configuration; construct the base
-class directly when custom parameters are needed. The adapter implements the
-protocol using JAX only, so installing Gymnax or Flax is not required.
+`step` automatically resets completed episodes. `step_env` performs a raw
+transition without resetting. `info` includes `terminated`, `truncated`,
+`discount`, and `final_observation` (the observation before auto-reset).
+The space methods return native POPJym spaces; they do not require Gymnax or
+Flax and are not subclasses of Gymnax's space classes.
+
+For Gymnax 1.x's separate termination/truncation returns:
+
+```python
+env, params = popjym.make_gymnax("RepeatFirstEasy", api_version="v1")
+obs, state = env.reset(jax.random.key(0), params)
+obs, state, reward, terminated, truncated, info = env.step(
+    jax.random.key(1), state, 0, params
+)
+```
+
+`get_state`, `get_obs`, `observe`, termination helpers and `discount` accept
+the optional parameter argument. `state_space(params)` describes
+`get_state(state)`, not the simulator PyTree. In legacy mode `is_terminal`
+includes time limits; in `v1` it denotes natural termination, as in Gymnax 1.x.
+Use `params.replace(max_steps_in_episode=20)` to impose an earlier time limit.
+This cap does not extend the native task horizon or rescale rewards. Change
+the native constructor arguments to configure a different task horizon.
 
 ## JIT compilation and vectorization
 
@@ -242,8 +287,10 @@ Velocity Only CartPole is registered as `VelocityOnlyCartPoleEasy`.
 
 ## Spaces
 
-The package includes lightweight JAX-native `Discrete`, `MultiDiscrete`, `Box`,
-and `TupleSpace` implementations:
+The package includes JAX-native `Discrete`, `MultiDiscrete`, `MultiBinary`,
+`Box`, and `TupleSpace` implementations. Box supports per-coordinate bounds
+and finite sampling of unbounded dimensions; MultiDiscrete supports grids.
+All spaces provide `sample`, `contains`, `flat_dim`, and `flatten`:
 
 ```python
 import jax
@@ -261,10 +308,143 @@ assert bool(env.action_space.contains(action))
 
 `env.sample_action(key)` is equivalent to `env.action_space.sample(key)`.
 
+## PPO baseline
+
+Install the optional training dependencies (the environment package itself
+still only depends directly on JAX):
+
+```bash
+uv sync --extra baselines
+# alternatively: pip install -e '.[baselines]'
+uv run --extra baselines popjym-ppo --env RepeatFirstEasy --memory GRU
+```
+
+A short run with explicit output location:
+
+```bash
+uv run --extra baselines python -m popjym.baselines.train \
+  --env RepeatFirstEasy --memory LRU \
+  --total-timesteps 8192 --num-envs 8 --num-steps 128 \
+  --num-minibatches 2 --update-epochs 2 --hidden-size 32 \
+  --output runs/repeat-first-lru
+```
+
+Select any of the 25 models listed by `--help`, including `GRU`, `LSTM`, `LRU`,
+`FFM`, `FART`, `FWP`, `S6`, `Stack`, and the attention and delta-rule variants.
+`Identity` provides a memory-free control. For windowed models, for example,
+pass `--memory Attention --memory-kwargs '{"window_size": 16}'`.
+The baseline pins memax to
+[`53d9424`](https://github.com/smorad/memax/commit/53d942479e0ae3c65671db1cdb42b2ddafa87b1c),
+which exposes `build_named_model`; its Git API differs from the PyPI 0.1.1 release.
+Installing this extra requires Git and access to GitHub.
+
+The agent receives a flattened observation, previous action and previous
+reward. Discrete inputs are one-hot encoded; start flags clear action/reward
+inputs and reset memory. PPO shuffles complete environment sequences, keeps
+their initial carries, and backpropagates through `num_steps` transitions.
+`num_envs` must divide evenly into `num_minibatches`; `total_timesteps` must
+be a multiple of `num_envs * num_steps`.
+
+The trainer uses clipped policy and value objectives, GAE, gradient clipping,
+and optional learning-rate annealing. GAE uses the final observation for
+time-limit bootstrapping and stops recursion at every episode boundary.
+MultiDiscrete policies factor over coordinates. Continuous Box actions use
+a scaled tanh Gaussian with the Jacobian in the log probability; entropy is
+estimated from fresh reparameterized samples. The critic uses partial agent
+inputs, not privileged environment state.
+
+Each run saves `config.json`, `metrics.jsonl`, `model.eqx`, and
+`evaluation.json`. A return mean is `null` when a rollout completes no
+episodes. Evaluation uses a deterministic policy with fresh memory. Use a
+new output directory for each run. Checkpoints contain model weights; they
+do not resume optimizer or rollout state.
+
+Python API and checkpoint evaluation:
+
+```python
+import equinox as eqx
+import jax
+from popjym.baselines.ppo import PPO, PPOConfig, evaluate
+
+trainer = PPO(PPOConfig(memory="GRU"))
+state = trainer.initialize(jax.random.key(0))
+state, metrics = trainer.update(state)  # JIT-compiled rollout and PPO epochs
+eqx.tree_serialise_leaves("model.eqx", state.model)
+model = eqx.tree_deserialise_leaves("model.eqx", state.model)
+results = evaluate(model, trainer.env, jax.random.key(1), num_episodes=8)
+```
+
+Recreate the architecture from the saved configuration before loading a
+checkpoint in a new process. Hyperparameters are starting defaults; the short
+validation runs are not tuned benchmark results for every task/model.
+
+### Temporary reproduction notes (September 7, 2026)
+
+This snapshot records the initial implementation checks and PPO learning run
+for future updates. The run used the Equinox/memax baseline implemented here;
+it does not reproduce the historical RLlib baseline's published scores.
+The exact configuration and measurements are saved in
+[ppo-validation.json](docs/ppo-validation.json), and the environment comparison
+is documented in the [upstream parity audit](docs/upstream-parity.md).
+
+| Validation | Observed result |
+|:--|:--|
+| Full suite with optional dependencies | 319 tests passed |
+| Core-only installation | 221 tests passed; 2 optional test modules skipped |
+| Core dependency isolation | Imported and tested with Gymnasium, Gymnax, Flax, Equinox, and memax absent |
+| POPGym parity | All 48 difficulty variants' spaces/metadata and complete trajectories for all 16 environment families passed differential checks |
+| Memory integration | All 25 memax models passed sequence/online equivalence and episode-reset tests |
+| PPO updates | Passed with GRU, LSTM, LRU, and FFM across discrete, MultiDiscrete, and continuous actions |
+| Packaging and outputs | Wheel/sdist builds, checkpoint round-trip, CLI training, and evaluation completed successfully |
+
+The learning run used **RepeatFirstEasy**, **GRU**, and **seed 0** on CPU
+(`TFRT_CPU_0`), with JAX **0.6.2**, Equinox **0.13.8**, Optax **0.2.8**, and
+memax commit `53d942479e0ae3c65671db1cdb42b2ddafa87b1c`.
+
+| Training setting | Value |
+|:--|:--|
+| Environment transitions | 1,048,576 |
+| Parallel environments / rollout length | 32 / 128 |
+| Hidden size / recurrent layers | 64 / 1 |
+| Minibatches / PPO epochs per rollout | 4 / 4 |
+| Learning rate | 0.0003, linearly annealed toward zero |
+| Discount / GAE lambda | 0.99 / 0.95 |
+| PPO clip / value coefficient / entropy coefficient | 0.2 / 0.5 / 0.01 |
+| Maximum gradient norm | 0.5 |
+| Evaluation | Deterministic policy, fresh memory, the same 64 held-out episode keys before and after training |
+
+| Mean episode return | Before training | After training |
+|:--|--:|--:|
+| Evaluation (64 episodes) | -0.572917 | **0.602328** |
+| Completed episodes in the first / last training rollout | -0.489583 | 0.627451 |
+
+These are single-seed measurements. Multi-seed averages, uncertainty estimates,
+and tuned results for the remaining environment/model combinations are still
+to be collected.
+
+Reproduce the training run with:
+
+```bash
+uv sync --extra baselines --locked
+uv run --extra baselines popjym-ppo \
+  --env RepeatFirstEasy --memory GRU --seed 0 \
+  --total-timesteps 1048576 --num-envs 32 --num-steps 128 \
+  --hidden-size 64 --num-layers 1 --num-minibatches 4 --update-epochs 4 \
+  --eval-episodes 64 --output runs/repeat-first-gru-reproduction
+```
+
+The CLI writes the post-training evaluation to `evaluation.json`. The
+before-training score was measured separately with the same model
+initialization seed and evaluation keys, using `evaluate` before any updates.
+
 ## Project layout
 
 ```text
 popjym/
+├── baselines/
+│   ├── agent.py
+│   ├── ppo.py
+│   └── train.py
 ├── core/
 │   ├── deck.py
 │   ├── env.py
@@ -304,32 +484,33 @@ with upstream wherever practical.
 | NumPy and Gymnasium runtime | JAX-only runtime dependency |
 | Python-side random state | Explicit JAX PRNG keys |
 | Gymnasium spaces | Lightweight JAX-native spaces |
-| `mazelib` maze generation | Pure JAX randomized depth-first maze generation |
+| `mazelib` maze generation | Pure JAX random Hunt-and-Kill port |
 | Gymnasium-style registered IDs | Exact difficulty class names |
 
 Additional compatibility notes:
 
 - Maze dimensions and task semantics match upstream, but identical integer
-  seeds do not produce identical layouts because the generator is different.
+  seeds do not produce identical layouts because the PRNGs differ.
 - `VelocityOnlyCartPole.reset` returns velocity observations, correcting an
   upstream reset-time position-observation inconsistency.
-- Rendering, Gymnasium wrappers, baselines, and training code are outside this
-  repository's scope.
-- The optional Gymnax wrapper combines termination and truncation into `done`
-  and automatically resets completed episodes, matching Gymnax step behavior.
+- Rendering and Gymnasium wrappers are outside this repository's scope.
+- The optional Gymnax wrapper automatically resets completed episodes.
+- See [the upstream parity audit](docs/upstream-parity.md) for verified logic,
+  fixes, retained upstream conventions, and intentional differences.
 
 ## Testing
 
 Run the complete test suite:
 
 ```bash
-uv run pytest
+uv sync --all-extras --locked
+uv run --no-sync pytest
 ```
 
 Generate a terminal coverage report with:
 
 ```bash
-uv run pytest --cov=popjym --cov-report=term-missing
+uv run --no-sync pytest --cov=popjym --cov-report=term-missing
 ```
 
 The suite checks JIT-compiled `reset` and `step` for all 48 registered
@@ -337,6 +518,12 @@ environments, `vmap` support across all 16 families, PRNG determinism, complete
 episode behavior, game initialization constraints, maze connectivity, and
 package builds. Dedicated wrapper tests cover Gymnax-style JIT, batching,
 spaces, `done` conversion, and automatic reset.
+With the `reference` extra, differential tests compare all difficulty spaces
+and complete trajectories for every family to POPGym. With `baselines`, tests
+check sequence/online equivalence and resets for every memory model, GAE at
+episode boundaries, PPO updates for every action-space kind, and checkpoints.
+`uv sync` followed by `uv run pytest` runs the core suite without optional
+packages; baseline and reference tests then skip.
 
 ## Citation
 

@@ -9,7 +9,7 @@ import jax.numpy as jnp
 
 from popjym.core.deck import shuffled_deck, suit
 from popjym.core.env import POPJymEnv
-from popjym.core.spaces import Discrete
+from popjym.core.spaces import Box, Discrete, MultiDiscrete, TupleSpace
 
 
 class RepeatPreviousState(NamedTuple):
@@ -25,11 +25,31 @@ class RepeatPrevious(POPJymEnv[RepeatPreviousState]):
     def __init__(self, num_decks: int = 1, k: int = 4):
         self.num_decks = num_decks
         self.num_cards = 52 * num_decks
-        if self.num_cards <= k:
-            raise ValueError("k must be smaller than the number of cards")
+        if not 1 <= k < self.num_cards:
+            raise ValueError("k must be positive and smaller than the number of cards")
         self.k = k
         self.max_episode_length = self.num_cards - 1
         self.action_space = self.observation_space = Discrete(4)
+        self.state_space = TupleSpace((MultiDiscrete((4,) * k), Box(0, 1, (4,))))
+
+    def get_state(self, state):
+        indices = state.t - self.k + jnp.arange(self.k)
+        cards = jnp.where(indices >= 0, state.history[jnp.maximum(indices, 0)], 0)
+        return cards, (1 - state.dealt_counts / (self.num_cards / 4)).astype(
+            jnp.float32
+        )
+
+    def get_obs(self, state):
+        return state.history[state.t - 1]
+
+    def elapsed_steps(self, state):
+        return state.t - 1
+
+    def is_terminated(self, state):
+        return state.t >= self.num_cards
+
+    def is_truncated(self, state):
+        return jnp.bool_(False)
 
     def reset(self, key: jax.Array):
         deck = shuffled_deck(key, self.num_decks)

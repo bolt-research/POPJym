@@ -10,7 +10,7 @@ import jax.numpy as jnp
 
 from popjym.core.deck import shuffled_deck, suit
 from popjym.core.env import POPJymEnv
-from popjym.core.spaces import Discrete, TupleSpace
+from popjym.core.spaces import Box, Discrete, MultiDiscrete, TupleSpace
 
 
 class Mode(IntEnum):
@@ -37,6 +37,33 @@ class Autoencode(POPJymEnv[AutoencodeState]):
         self.max_episode_length = self.num_cards * 2 - 1
         self.action_space = Discrete(4)
         self.observation_space = TupleSpace((Discrete(2), Discrete(4)))
+        self.state_space = TupleSpace(
+            (MultiDiscrete((4,) * self.num_cards), Discrete(2), Box(0, 1, (1,)))
+        )
+
+    def get_state(self, state):
+        hand_size = jnp.where(
+            state.mode == self.WATCH, state.draw_count, state.recall_index + 1
+        )
+        return (
+            suit(state.deck),
+            state.mode,
+            jnp.asarray([hand_size / self.num_cards], dtype=jnp.float32),
+        )
+
+    def get_obs(self, state):
+        card = suit(state.deck[self.num_cards - state.draw_count])
+        card = jnp.where(state.recall_index < self.num_cards - 1, 0, card)
+        return state.mode, card.astype(jnp.int32)
+
+    def elapsed_steps(self, state):
+        return state.draw_count - 1 + self.num_cards - 1 - state.recall_index
+
+    def is_terminated(self, state):
+        return state.recall_index < 0
+
+    def is_truncated(self, state):
+        return jnp.bool_(False)
 
     def reset(self, key: jax.Array):
         deck = shuffled_deck(key, self.num_decks)
@@ -54,9 +81,9 @@ class Autoencode(POPJymEnv[AutoencodeState]):
         def watch(_):
             card = state.deck[self.num_cards - 1 - state.draw_count]
             draw_count = state.draw_count + 1
-            mode = jnp.where(draw_count == self.num_cards, self.PLAY, self.WATCH).astype(
-                jnp.int32
-            )
+            mode = jnp.where(
+                draw_count == self.num_cards, self.PLAY, self.WATCH
+            ).astype(jnp.int32)
             next_state = state._replace(draw_count=draw_count, mode=mode)
             return (mode, suit(card)), next_state, jnp.float32(0), jnp.bool_(False)
 

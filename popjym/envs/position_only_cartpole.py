@@ -7,6 +7,7 @@ from typing import NamedTuple
 
 import jax
 import jax.numpy as jnp
+import numpy as np
 
 from popjym.core.env import POPJymEnv
 from popjym.core.spaces import Box, Discrete
@@ -15,6 +16,7 @@ from popjym.core.spaces import Box, Discrete
 class CartPoleState(NamedTuple):
     physical: jax.Array
     num_steps: jax.Array
+    last_obs: jax.Array
 
 
 class _CartPole(POPJymEnv[CartPoleState]):
@@ -39,8 +41,32 @@ class _CartPole(POPJymEnv[CartPoleState]):
         self.observable = observable
         self.noise_sigma = noise_sigma
         self.action_space = Discrete(2)
-        high = 2 * self.x_threshold if observable == "position" else jnp.inf
-        self.observation_space = Box(-float(high), float(high), (2,))
+        high = np.array(
+            [2 * self.x_threshold, 2 * self.theta_threshold_radians]
+            if observable == "position"
+            else [np.inf, np.inf],
+            np.float32,
+        )
+        self.observation_space = Box(-high, high)
+        state_high = np.array(
+            [2 * self.x_threshold, np.inf, 2 * self.theta_threshold_radians, np.inf],
+            np.float32,
+        )
+        self.state_space = Box(-state_high, state_high)
+
+    def get_state(self, state):
+        return state.physical
+
+    def get_obs(self, state):
+        return state.last_obs
+
+    def elapsed_steps(self, state):
+        return state.num_steps
+
+    def is_terminated(self, state):
+        return (jnp.abs(state.physical[0]) > self.x_threshold) | (
+            jnp.abs(state.physical[2]) > self.theta_threshold_radians
+        )
 
     def _observe(self, physical: jax.Array) -> jax.Array:
         if self.observable == "position":
@@ -63,8 +89,8 @@ class _CartPole(POPJymEnv[CartPoleState]):
         physical = jax.random.uniform(
             init_key, (4,), minval=-0.05, maxval=0.05, dtype=jnp.float32
         )
-        state = CartPoleState(physical, jnp.int32(0))
-        return self._add_noise(noise_key, self._observe(physical)), state
+        obs = self._add_noise(noise_key, self._observe(physical))
+        return obs, CartPoleState(physical, jnp.int32(0), obs)
 
     def step(self, key: jax.Array, state: CartPoleState, action):
         x, x_dot, theta, theta_dot = state.physical
@@ -75,8 +101,7 @@ class _CartPole(POPJymEnv[CartPoleState]):
             force + self.polemass_length * theta_dot**2 * sintheta
         ) / self.total_mass
         thetaacc = (self.gravity * sintheta - costheta * temp) / (
-            self.length
-            * (4.0 / 3.0 - self.masspole * costheta**2 / self.total_mass)
+            self.length * (4.0 / 3.0 - self.masspole * costheta**2 / self.total_mass)
         )
         xacc = temp - self.polemass_length * thetaacc * costheta / self.total_mass
         physical = jnp.array(
@@ -96,16 +121,14 @@ class _CartPole(POPJymEnv[CartPoleState]):
             | (physical[2] > self.theta_threshold_radians)
         )
         truncated = num_steps >= self.max_episode_length
-        next_state = CartPoleState(physical, num_steps)
         obs = self._add_noise(key, self._observe(physical))
+        next_state = CartPoleState(physical, num_steps, obs)
         reward = jnp.float32(1.0 / self.max_episode_length)
         return obs, next_state, reward, terminated, truncated, {}
 
 
 class PositionOnlyCartPole(_CartPole):
-    def __init__(
-        self, max_episode_length: int = 200, noise_sigma: float = 0.0
-    ):
+    def __init__(self, max_episode_length: int = 200, noise_sigma: float = 0.0):
         super().__init__(
             max_episode_length=max_episode_length,
             observable="position",

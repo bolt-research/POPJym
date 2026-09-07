@@ -9,7 +9,7 @@ import jax.numpy as jnp
 
 from popjym.core.deck import shuffled_deck, suit
 from popjym.core.env import POPJymEnv
-from popjym.core.spaces import Discrete
+from popjym.core.spaces import Box, Discrete, TupleSpace
 
 
 class RepeatFirstState(NamedTuple):
@@ -27,6 +27,24 @@ class RepeatFirst(POPJymEnv[RepeatFirstState]):
         self.num_cards = 52 * num_decks
         self.max_episode_length = self.num_cards - 1
         self.action_space = self.observation_space = Discrete(4)
+        self.state_space = TupleSpace((Discrete(4), Box(0, 1, (4,))))
+
+    def get_state(self, state):
+        return state.first, (1 - state.dealt_counts / (self.num_cards / 4)).astype(
+            jnp.float32
+        )
+
+    def get_obs(self, state):
+        return suit(state.deck[self.num_cards - state.t]).astype(jnp.int32)
+
+    def elapsed_steps(self, state):
+        return state.t - 1
+
+    def is_terminated(self, state):
+        return state.t >= self.num_cards
+
+    def is_truncated(self, state):
+        return jnp.bool_(False)
 
     def reset(self, key: jax.Array):
         deck = shuffled_deck(key, self.num_decks)

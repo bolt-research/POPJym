@@ -9,7 +9,7 @@ import jax.numpy as jnp
 
 from popjym.core.deck import feature, num_values, shuffled_deck
 from popjym.core.env import POPJymEnv
-from popjym.core.spaces import Discrete, MultiDiscrete
+from popjym.core.spaces import Box, Discrete, MultiDiscrete, TupleSpace
 
 
 class CountRecallState(NamedTuple):
@@ -40,6 +40,32 @@ class CountRecall(POPJymEnv[CountRecallState]):
             (self.num_distinct_cards, self.num_distinct_cards)
         )
         self.action_space = Discrete(self.max_card_count + 1)
+        self.state_space = TupleSpace(
+            (
+                Box(0, 1, (self.num_distinct_cards,)),
+                Box(0, 1, (self.num_distinct_cards,)),
+                self.observation_space,
+            )
+        )
+
+    def get_state(self, state):
+        return (
+            (state.counts / self.max_card_count).astype(jnp.float32),
+            (state.query_counts / self.max_card_count).astype(jnp.float32),
+            state.last_obs,
+        )
+
+    def get_obs(self, state):
+        return state.last_obs
+
+    def elapsed_steps(self, state):
+        return state.t - 1
+
+    def is_terminated(self, state):
+        return state.t >= self.num_cards
+
+    def is_truncated(self, state):
+        return jnp.bool_(False)
 
     def reset(self, key: jax.Array):
         value_key, query_key = jax.random.split(key)
@@ -59,9 +85,7 @@ class CountRecall(POPJymEnv[CountRecallState]):
         del key
         expected = state.counts[state.query]
         correct = jnp.asarray(action, dtype=jnp.int32) == expected
-        reward = (jnp.where(correct, 1.0, -1.0) * self.reward_scale).astype(
-            jnp.float32
-        )
+        reward = (jnp.where(correct, 1.0, -1.0) * self.reward_scale).astype(jnp.float32)
         idx = self.num_cards - 1 - state.t
         value = feature(state.value_deck[idx], self.deck_type).astype(jnp.int32)
         query = feature(state.query_deck[idx], self.deck_type).astype(jnp.int32)

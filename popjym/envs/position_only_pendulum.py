@@ -14,6 +14,7 @@ from popjym.core.spaces import Box
 class PendulumState(NamedTuple):
     physical: jax.Array
     num_steps: jax.Array
+    last_obs: jax.Array
 
 
 def _angle_normalize(theta: jax.Array) -> jax.Array:
@@ -35,6 +36,21 @@ class PositionOnlyPendulum(POPJymEnv[PendulumState]):
         self.noise_sigma = noise_sigma
         self.action_space = Box(-self.max_torque, self.max_torque, (1,))
         self.observation_space = Box(-1.0, 1.0, (2,))
+        self.state_space = Box(
+            (-1.0, -1.0, -self.max_speed), (1.0, 1.0, self.max_speed)
+        )
+
+    def get_state(self, state):
+        return jnp.concatenate((self._observe(state.physical), state.physical[1:]))
+
+    def get_obs(self, state):
+        return state.last_obs
+
+    def elapsed_steps(self, state):
+        return state.num_steps
+
+    def is_terminated(self, state):
+        return jnp.bool_(False)
 
     def _observe(self, physical: jax.Array) -> jax.Array:
         return jnp.array([jnp.cos(physical[0]), jnp.sin(physical[0])], jnp.float32)
@@ -51,12 +67,14 @@ class PositionOnlyPendulum(POPJymEnv[PendulumState]):
         theta = jax.random.uniform(theta_key, (), minval=-jnp.pi, maxval=jnp.pi)
         theta_dot = jax.random.uniform(velocity_key, (), minval=-1.0, maxval=1.0)
         physical = jnp.array([theta, theta_dot], dtype=jnp.float32)
-        state = PendulumState(physical, jnp.int32(0))
-        return self._add_noise(noise_key, self._observe(physical)), state
+        obs = self._add_noise(noise_key, self._observe(physical))
+        return obs, PendulumState(physical, jnp.int32(0), obs)
 
     def step(self, key: jax.Array, state: PendulumState, action):
         theta, theta_dot = state.physical
-        torque = jnp.clip(jnp.asarray(action).reshape(-1)[0], -self.max_torque, self.max_torque)
+        torque = jnp.clip(
+            jnp.asarray(action).reshape(-1)[0], -self.max_torque, self.max_torque
+        )
         cost = _angle_normalize(theta) ** 2 + 0.1 * theta_dot**2 + 0.001 * torque**2
         theta_dot += (
             3 * self.gravity / (2 * self.length) * jnp.sin(theta)
@@ -70,8 +88,8 @@ class PositionOnlyPendulum(POPJymEnv[PendulumState]):
         transformed = (raw_reward + (0.0 - low) / 2) / ((0.0 - low) / 2)
         reward = (transformed / self.max_episode_length).astype(jnp.float32)
         num_steps = state.num_steps + 1
-        next_state = PendulumState(physical, num_steps)
         obs = self._add_noise(key, self._observe(physical))
+        next_state = PendulumState(physical, num_steps, obs)
         return (
             obs,
             next_state,

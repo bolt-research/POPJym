@@ -8,7 +8,7 @@ import jax
 import jax.numpy as jnp
 
 from popjym.core.env import POPJymEnv
-from popjym.core.spaces import Discrete, MultiDiscrete
+from popjym.core.spaces import Discrete, MultiDiscrete, TupleSpace
 
 
 class BattleshipState(NamedTuple):
@@ -22,6 +22,8 @@ class BattleshipState(NamedTuple):
 class Battleship(POPJymEnv[BattleshipState]):
     """Classic Battleship with a hidden board and hit/miss observations."""
 
+    obs_requires_prev_action = True
+
     def __init__(
         self, board_size: int = 10, ship_sizes: tuple[int, ...] = (2, 3, 3, 4)
     ):
@@ -31,6 +33,24 @@ class Battleship(POPJymEnv[BattleshipState]):
         self.max_episode_length = board_size**2
         self.action_space = MultiDiscrete((board_size, board_size))
         self.observation_space = Discrete(2)
+        grid_space = MultiDiscrete(((2,) * board_size,) * board_size)
+        self.state_space = TupleSpace((grid_space, grid_space, self.observation_space))
+
+    def get_state(self, state):
+        return (
+            state.board.astype(jnp.int32),
+            state.guesses.astype(jnp.int32),
+            state.last_obs,
+        )
+
+    def get_obs(self, state):
+        return state.last_obs
+
+    def elapsed_steps(self, state):
+        return state.num_steps
+
+    def is_terminated(self, state):
+        return state.hits == self.needed_hits
 
     def _place_ship(self, key: jax.Array, board: jax.Array, ship_size: int):
         size = self.board_size
@@ -42,7 +62,9 @@ class Battleship(POPJymEnv[BattleshipState]):
 
         def body(carry):
             current_key, current_board, _ = carry
-            current_key, start_key, axis_key, sign_key = jax.random.split(current_key, 4)
+            current_key, start_key, axis_key, sign_key = jax.random.split(
+                current_key, 4
+            )
             start = jax.random.randint(start_key, (2,), 0, size)
             axis = jax.random.randint(axis_key, (), 0, 2)
             sign = jnp.where(jax.random.bernoulli(sign_key), 1, -1)

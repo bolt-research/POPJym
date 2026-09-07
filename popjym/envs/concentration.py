@@ -10,7 +10,7 @@ import jax.numpy as jnp
 
 from popjym.core.deck import feature, num_values, shuffled_deck
 from popjym.core.env import POPJymEnv
-from popjym.core.spaces import Discrete, MultiDiscrete
+from popjym.core.spaces import Discrete, MultiBinary, MultiDiscrete, TupleSpace
 
 
 class ConcentrationState(NamedTuple):
@@ -24,6 +24,8 @@ class ConcentrationState(NamedTuple):
 
 class Concentration(POPJymEnv[ConcentrationState]):
     """Match pairs of initially face-down card features."""
+
+    obs_requires_prev_action = True
 
     def __init__(self, num_decks: int = 1, deck_type: str = "ranks"):
         if deck_type not in ("colors", "ranks"):
@@ -42,13 +44,42 @@ class Concentration(POPJymEnv[ConcentrationState]):
         self.observation_space = MultiDiscrete(
             tuple([self.facedown_card + 1] * self.num_cards)
         )
+        self.state_space = TupleSpace(
+            (
+                MultiDiscrete((self.facedown_card,) * self.num_cards),
+                MultiBinary(self.num_cards),
+                Discrete(self.num_cards),
+                Discrete(self.num_cards),
+            )
+        )
+
+    def get_state(self, state):
+        last = jnp.where(state.last_in_play < 0, self.facedown_card, state.last_in_play)
+        return state.card_values, state.face_up.astype(jnp.int8), last[0], last[1]
+
+    def get_obs(self, state):
+        positions = jnp.arange(self.num_cards)
+        visible = state.face_up | jnp.any(
+            positions[:, None] == state.last_in_play, axis=1
+        )
+        return jnp.where(visible, state.card_values, self.facedown_card).astype(
+            jnp.int32
+        )
+
+    def elapsed_steps(self, state):
+        return state.curr_step
+
+    def is_terminated(self, state):
+        return jnp.all(state.face_up)
 
     def _observation(self, state: ConcentrationState):
         positions = jnp.arange(self.num_cards)
         visible = state.face_up
         visible |= (state.in_play_count >= 1) & (positions == state.in_play[0])
         visible |= (state.in_play_count >= 2) & (positions == state.in_play[1])
-        return jnp.where(visible, state.card_values, self.facedown_card).astype(jnp.int32)
+        return jnp.where(visible, state.card_values, self.facedown_card).astype(
+            jnp.int32
+        )
 
     def reset(self, key: jax.Array):
         values = feature(shuffled_deck(key, self.num_decks), self.deck_type).astype(
@@ -72,9 +103,8 @@ class Concentration(POPJymEnv[ConcentrationState]):
         count = state.in_play_count + 1
         obs = self._observation(state._replace(in_play=in_play, in_play_count=count))
         last = jnp.where(jnp.arange(2) < count, in_play, -1)
-        trying_already_up = (
-            ((count >= 1) & state.face_up[in_play[0]])
-            | ((count >= 2) & state.face_up[in_play[1]])
+        trying_already_up = ((count >= 1) & state.face_up[in_play[0]]) | (
+            (count >= 2) & state.face_up[in_play[1]]
         )
         pair_complete = count == 2
         cards_match = state.card_values[in_play[0]] == state.card_values[in_play[1]]

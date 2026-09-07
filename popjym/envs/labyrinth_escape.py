@@ -19,14 +19,21 @@ class LabyrinthEscape(MazeEnv):
         state = self._reset_maze(key)
         return self._observation(state, NONE), state
 
+    def is_terminated(self, state):
+        return state.grid[state.position[0], state.position[1]] == GOAL
+
     def step(self, key: jax.Array, state: MazeState, action):
         del key
         position = self._move(state, action)
         explored = state.explored.at[position[0], position[1]].set(True)
         curr_step = state.curr_step + 1
-        next_state = MazeState(state.grid, explored, position, curr_step)
+        next_state = MazeState(
+            state.grid, explored, position, curr_step, jnp.asarray(action, jnp.int32)
+        )
         at_goal = state.grid[position[0], position[1]] == GOAL
-        reward = (self.neg_reward_scale + at_goal.astype(jnp.float32)).astype(jnp.float32)
+        reward = (self.neg_reward_scale + at_goal.astype(jnp.float32)).astype(
+            jnp.float32
+        )
         truncated = curr_step == self.max_episode_length - 1
         info = {"position": jnp.array([position[1], position[0]], jnp.int32)}
         return (

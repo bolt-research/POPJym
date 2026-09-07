@@ -1,7 +1,18 @@
 """POPJym: JIT-compatible POPGym environments implemented in JAX."""
 
 from popjym import envs
-from popjym.core import Box, Discrete, MultiDiscrete, POPJymEnv, TupleSpace
+from popjym.core import (
+    Box,
+    Discrete,
+    MultiBinary,
+    MultiDiscrete,
+    POPJymEnv,
+    Space,
+    TupleSpace,
+    Observability,
+    flatdim,
+    flatten,
+)
 from popjym.envs import ALL
 from popjym.registry import ENV_REGISTRY, make, make_gymnax, registered_envs
 from popjym.wrappers import EnvParams, GymnaxWrapper
@@ -16,6 +27,11 @@ __all__ = [
     "EnvParams",
     "GymnaxWrapper",
     "MultiDiscrete",
+    "MultiBinary",
+    "Space",
+    "Observability",
+    "flatdim",
+    "flatten",
     "POPJymEnv",
     "TupleSpace",
     "envs",

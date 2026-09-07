@@ -9,7 +9,7 @@ import jax.numpy as jnp
 
 from popjym.core.deck import rank, shuffled_deck
 from popjym.core.env import POPJymEnv
-from popjym.core.spaces import Discrete
+from popjym.core.spaces import Box, Discrete
 
 
 class HigherLowerState(NamedTuple):
@@ -29,6 +29,22 @@ class HigherLower(POPJymEnv[HigherLowerState]):
         self.max_episode_length = self.num_cards - 1
         self.action_space = Discrete(2)
         self.observation_space = Discrete(13)
+        self.state_space = Box(0, 1, (13,))
+
+    def get_state(self, state):
+        return (state.rank_counts / (4 * self.num_decks)).astype(jnp.float32)
+
+    def get_obs(self, state):
+        return state.current_rank
+
+    def elapsed_steps(self, state):
+        return state.t - 1
+
+    def is_terminated(self, state):
+        return state.t >= self.num_cards
+
+    def is_truncated(self, state):
+        return jnp.bool_(False)
 
     def reset(self, key: jax.Array):
         deck = shuffled_deck(key, self.num_decks)

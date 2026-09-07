@@ -216,3 +216,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# PPO run outputs (weights, metrics, and evaluation)
+/runs/
