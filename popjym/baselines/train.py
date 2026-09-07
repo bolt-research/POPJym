@@ -11,8 +11,9 @@ import time
 import equinox as eqx
 import jax
 
-from popjym.baselines.agent import MEMORY_MODELS
-from popjym.baselines.ppo import PPO, PPOConfig, evaluate
+from popjym.baselines.agents.memory import MEMORY_MODELS
+from popjym.baselines.ppo import PPO, PPOConfig
+from popjym.baselines.evaluation import evaluate
 
 
 def main(argv=None):

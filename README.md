@@ -364,7 +364,8 @@ Python API and checkpoint evaluation:
 ```python
 import equinox as eqx
 import jax
-from popjym.baselines.ppo import PPO, PPOConfig, evaluate
+from popjym.baselines.ppo import PPO, PPOConfig
+from popjym.baselines.evaluation import evaluate
 
 trainer = PPO(PPOConfig(memory="GRU"))
 state = trainer.initialize(jax.random.key(0))
@@ -442,8 +443,19 @@ initialization seed and evaluation keys, using `evaluate` before any updates.
 ```text
 popjym/
 ├── baselines/
-│   ├── agent.py
-│   ├── ppo.py
+│   ├── README.md
+│   ├── agents/
+│   │   ├── memory.py
+│   │   ├── preprocessing.py
+│   │   └── recurrent.py
+│   ├── ppo/
+│   │   ├── config.py
+│   │   ├── state.py
+│   │   ├── rollout.py
+│   │   ├── advantages.py
+│   │   └── trainer.py
+│   ├── agent.py          # Compatibility imports
+│   ├── evaluation.py
 │   └── train.py
 ├── core/
 │   ├── deck.py
@@ -475,6 +487,9 @@ popjym/
 The package is named `popjym` so it can coexist with the original `popgym`
 package. Inside the package, environment files and class names stay aligned
 with upstream wherever practical.
+
+The [baseline directory guide](popjym/baselines/README.md) describes the model,
+rollout, optimizer, evaluation, and CLI modules and where to extend them.
 
 ## Differences from POPGym
 

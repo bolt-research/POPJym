@@ -5,8 +5,10 @@ import pytest
 
 eqx = pytest.importorskip("equinox")
 pytest.importorskip("memax.equinox.train_utils")
-from popjym.baselines.agent import RecurrentActorCritic, MEMORY_MODELS
-from popjym.baselines.ppo import PPO, PPOConfig, compute_gae, evaluate
+from popjym.baselines.agents import RecurrentActorCritic, MEMORY_MODELS
+from popjym.baselines.ppo import PPO, PPOConfig
+from popjym.baselines.ppo.advantages import compute_gae
+from popjym.baselines.evaluation import evaluate
 from popjym.envs.multiarmed_bandit import MultiarmedBandit
 import popjym
 
