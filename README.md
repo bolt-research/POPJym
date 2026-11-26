@@ -4,7 +4,7 @@ POPJym reimplements the environments from POPGym 1.0.7 in pure JAX for experimen
 
 ## Comparison with popjaxrl
 
-Chris Lu and colleagues released an earlier JAX implementation with their NeurIPS 2023 paper. POPJym restores several task rules from the original benchmark. [popjaxrl repository](https://github.com/luchris429/popjaxrl)
+Chris Lu and colleagues released an earlier JAX implementation of POPGym in popjaxrl. POPJym restores several task rules from the original benchmark. [popjaxrl repository](https://github.com/luchris429/popjaxrl)
 
 | Task | Earlier popjaxrl behavior (source) | POPJym behavior |
 | --- | --- | --- |
@@ -37,25 +37,23 @@ The optional recurrent PPO baseline was tested on RepeatFirstEasy with a GRU and
 
 ## Citation
 
-If you use POPJym in your work, please cite both papers below to credit the original POPGym benchmark and the earlier JAX implementation in popjaxrl.
+If you use POPJym in your work, please cite this software and the original POPGym benchmark paper by Morad et al.
 
 ```bibtex
+@software{wang2026popjym,
+  author  = {Wang, Zekang},
+  title   = {{POPJym}},
+  year    = {2026},
+  version = {0.1.0},
+  url     = {https://github.com/bolt-research/POPJym}
+}
+
 @inproceedings{morad2023popgym,
   author    = {Morad, Steven and Kortvelesy, Ryan and Bettini, Matteo and Liwicki, Stephan and Prorok, Amanda},
   title     = {{POPGym}: Benchmarking Partially Observable Reinforcement Learning},
   booktitle = {The Eleventh International Conference on Learning Representations},
   year      = {2023},
   url       = {https://openreview.net/forum?id=chDrutUTs0K}
-}
-
-@inproceedings{lu2023structured,
-  author    = {Lu, Chris and Schroecker, Yannick and Gu, Albert and Parisotto, Emilio and Foerster, Jakob and Singh, Satinder P. and Behbahani, Feryal},
-  title     = {Structured State Space Models for In-Context Reinforcement Learning},
-  booktitle = {Advances in Neural Information Processing Systems},
-  volume    = {36},
-  pages     = {47016--47031},
-  year      = {2023},
-  doi       = {10.52202/075280-2036}
 }
 ```
 
