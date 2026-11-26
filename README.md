@@ -47,7 +47,9 @@ If you use POPJym in your work, please cite this software and the original POPGy
   version = {0.1.0},
   url     = {https://github.com/bolt-research/POPJym}
 }
+```
 
+```bibtex
 @inproceedings{morad2023popgym,
   author    = {Morad, Steven and Kortvelesy, Ryan and Bettini, Matteo and Liwicki, Stephan and Prorok, Amanda},
   title     = {{POPGym}: Benchmarking Partially Observable Reinforcement Learning},
