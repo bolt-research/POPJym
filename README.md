@@ -13,7 +13,7 @@ Chris Lu and colleagues released an earlier JAX implementation of POPGym in popj
 | RepeatFirstEasy | [A 52-card deck allowed 52 guesses and a perfect return of 52/51.](https://github.com/luchris429/popjaxrl/blob/12e5d42be3a6bde81cce4234f8be4e119e4318b6/envs/environments/popgym_repeat_first.py#L33-L39) | The first card is dealt at reset, leaving 51 guesses and a perfect return of 1. |
 | MineSweeper | [Clearing every safe square in succession left the episode running.](https://github.com/luchris429/popjaxrl/blob/12e5d42be3a6bde81cce4234f8be4e119e4318b6/envs/environments/popgym_minesweeper.py#L39-L53) | Clearing the last safe square ends the episode. |
 
-Tests compare spaces and metadata with POPGym 1.0.7 for all 48 variants. For each task family, they also compare observations, rewards, privileged state, and termination and truncation flags over a complete episode from a shared initial state. [Validation details](docs/upstream-parity.md)
+Tests compare spaces and metadata with POPGym 1.0.7 for all 48 variants. For each task family, they also compare observations, rewards, privileged state, and termination and truncation flags over a complete episode from a shared initial state.
 
 ## Quick start
 
@@ -33,7 +33,7 @@ obs, state, reward, terminated, truncated, info = jax.jit(env.step)(
 )
 ```
 
-The optional recurrent PPO baseline was tested on RepeatFirstEasy with a GRU and one training seed. [Training guide](popjym/baselines/README.md) · [Run results](docs/ppo-validation.json)
+The optional recurrent PPO baseline was tested on RepeatFirstEasy with a GRU and one training seed. [Training guide](popjym/baselines/README.md)
 
 ## Citation
 
