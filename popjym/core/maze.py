@@ -60,7 +60,7 @@ def generate_maze(key: jax.Array, logical_height: int, logical_width: int):
     height, width = 2 * logical_height + 1, 2 * logical_width + 1
     num_cells = logical_height * logical_width
     key, start_key = jax.random.split(key)
-    start = jax.random.randint(start_key, (), 0, num_cells)
+    start = jax.random.randint(start_key, (), 0, num_cells, dtype=jnp.int32)
     position = jnp.array(
         [2 * (start // logical_width) + 1, 2 * (start % logical_width) + 1], jnp.int32
     )
@@ -85,7 +85,8 @@ def generate_maze(key: jax.Array, logical_height: int, logical_width: int):
         key, grid, position = carry
         key, choice_key = jax.random.split(key)
         candidates, valid = neighbors(grid, position)
-        choice = jax.random.categorical(choice_key, jnp.where(valid, 0.0, -jnp.inf))
+        logits = jnp.where(valid, jnp.float32(0), -jnp.inf)
+        choice = jax.random.categorical(choice_key, logits)
         target = candidates[choice]
         wall = (position + target) // 2
         grid = grid.at[target[0], target[1]].set(FREE).at[wall[0], wall[1]].set(FREE)
@@ -99,7 +100,7 @@ def generate_maze(key: jax.Array, logical_height: int, logical_width: int):
         key, grid, position, count = carry
         key, grid, _ = jax.lax.while_loop(walk_cond, walk_body, (key, grid, position))
         key, hunt_key = jax.random.split(key)
-        cell = jax.random.randint(hunt_key, (), 0, num_cells)
+        cell = jax.random.randint(hunt_key, (), 0, num_cells, dtype=jnp.int32)
         position = jnp.array(
             [2 * (cell // logical_width) + 1, 2 * (cell % logical_width) + 1], jnp.int32
         )
@@ -112,8 +113,10 @@ def generate_maze(key: jax.Array, logical_height: int, logical_width: int):
     side = jax.random.randint(side_key, (), 0, 4, dtype=jnp.int32)
 
     def border_position(which_side, index_key):
-        row = jax.random.randint(index_key, (), 0, logical_height)
-        col = jax.random.randint(jax.random.fold_in(index_key, 1), (), 0, logical_width)
+        row = jax.random.randint(index_key, (), 0, logical_height, dtype=jnp.int32)
+        col = jax.random.randint(
+            jax.random.fold_in(index_key, 1), (), 0, logical_width, dtype=jnp.int32
+        )
         branches = (
             lambda _: jnp.array([0, 2 * col + 1], jnp.int32),
             lambda _: jnp.array([2 * row + 1, width - 1], jnp.int32),
@@ -159,8 +162,8 @@ class MazeEnv(POPJymEnv[MazeState]):
         return state.curr_step
 
     def is_truncated(self, state):
-        # Preserve POPGym's max_episode_length - 1 transition convention.
-        return state.curr_step >= self.max_episode_length - 1
+        # POPGym checks equality after incrementing the counter in step().
+        return (state.curr_step > 0) & (state.curr_step == self.max_episode_length - 1)
 
     def _reset_maze(self, key: jax.Array):
         grid, start, _ = generate_maze(key, *self.logical_dims)
@@ -171,7 +174,7 @@ class MazeEnv(POPJymEnv[MazeState]):
     def _move(self, state: MazeState, action) -> jax.Array:
         deltas = jnp.array([[0, -1], [0, 1], [-1, 0], [1, 0]], dtype=jnp.int32)
         candidate = state.position + deltas[jnp.asarray(action, dtype=jnp.int32)]
-        candidate = jnp.clip(candidate, 0, jnp.asarray(self.grid_shape) - 1)
+        candidate = jnp.clip(candidate, 0, jnp.asarray(self.grid_shape, jnp.int32) - 1)
         return jnp.where(
             state.grid[candidate[0], candidate[1]] == OBSTACLE,
             state.position,
@@ -179,9 +182,12 @@ class MazeEnv(POPJymEnv[MazeState]):
         )
 
     def _observation(self, state: MazeState, action) -> jax.Array:
-        # POPGym clips the view at boundaries and pads the bottom/right.
+        # POPGym caps the inclusive row end at the width and the column end
+        # at the height. The padded grid handles the slice's actual boundaries.
         start = jnp.maximum(state.position - 1, 0)
-        end = jnp.minimum(state.position + 1, jnp.asarray(self.grid_shape) - 1)
+        end = jnp.minimum(
+            state.position + 1, jnp.asarray(self.grid_shape[::-1], jnp.int32)
+        )
         padded = jnp.pad(state.grid, ((0, 2), (0, 2)), constant_values=OBSTACLE)
         view = jax.lax.dynamic_slice(padded, (start[0], start[1]), (3, 3))
         valid = (jnp.arange(3)[:, None] <= end[0] - start[0]) & (

@@ -1,3 +1,4 @@
+import jax
 import jax.numpy as jnp
 import numpy as np
 
@@ -22,3 +23,14 @@ def test_always_higher_reward_matches_observed_ranks():
     expected = sum(b > a for a, b in zip(ranks, ranks[1:]))
     expected -= sum(b < a for a, b in zip(ranks, ranks[1:]))
     assert np.isclose(sum(rewards), expected / env.deck_size)
+
+
+def test_rank_counts_match_upstream_uint8_wrap_with_64_decks():
+    env = HigherLower(num_decks=64)
+    key = jax.random.key(0)
+    _, state = env.reset(key)
+    state = jax.lax.fori_loop(
+        0, env.max_episode_length, lambda _, s: env.step(key, s, 0)[1], state
+    )
+    assert bool(env.is_terminated(state))
+    np.testing.assert_array_equal(env.get_state(state), np.zeros(13))

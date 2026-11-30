@@ -57,7 +57,8 @@ class Concentration(POPJymEnv[ConcentrationState]):
         last = jnp.where(state.last_in_play < 0, self.facedown_card, state.last_in_play)
         return state.card_values, state.face_up.astype(jnp.int8), last[0], last[1]
 
-    def get_obs(self, state):
+    def last_observation(self, state):
+        """The board shown to the player before the last turn was settled."""
         positions = jnp.arange(self.num_cards)
         visible = state.face_up | jnp.any(
             positions[:, None] == state.last_in_play, axis=1
@@ -72,7 +73,8 @@ class Concentration(POPJymEnv[ConcentrationState]):
     def is_terminated(self, state):
         return jnp.all(state.face_up)
 
-    def _observation(self, state: ConcentrationState):
+    def get_obs(self, state: ConcentrationState):
+        """The current board, with settled mismatches face down as in POPGym."""
         positions = jnp.arange(self.num_cards)
         visible = state.face_up
         visible |= (state.in_play_count >= 1) & (positions == state.in_play[0])
@@ -93,7 +95,7 @@ class Concentration(POPJymEnv[ConcentrationState]):
             jnp.full((2,), -1, dtype=jnp.int32),
             jnp.int32(0),
         )
-        return self._observation(state), state
+        return self.get_obs(state), state
 
     def step(self, key: jax.Array, state: ConcentrationState, action):
         del key
@@ -101,7 +103,7 @@ class Concentration(POPJymEnv[ConcentrationState]):
         truncated = state.curr_step >= self.episode_length - 1
         in_play = state.in_play.at[state.in_play_count].set(action)
         count = state.in_play_count + 1
-        obs = self._observation(state._replace(in_play=in_play, in_play_count=count))
+        obs = self.get_obs(state._replace(in_play=in_play, in_play_count=count))
         last = jnp.where(jnp.arange(2) < count, in_play, -1)
         trying_already_up = ((count >= 1) & state.face_up[in_play[0]]) | (
             (count >= 2) & state.face_up[in_play[1]]
@@ -152,4 +154,5 @@ class ConcentrationMedium(Concentration):
 
 
 class ConcentrationHard(Concentration):
-    pass
+    def __init__(self):
+        super().__init__(num_decks=1, deck_type="ranks")

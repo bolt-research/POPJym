@@ -52,6 +52,17 @@ def test_gymnax_reset_supports_vmap():
     assert states.num_steps.shape == (8,)
 
 
+def test_concentration_board_after_a_repeated_flip():
+    env, params = popjym.make_gymnax("ConcentrationEasy")
+    key = jax.random.key(0)
+    face_down, state = env.reset(key, params)
+    _, state, *_ = env.step(key, state, 0, params)
+    shown, state, *_ = env.step(key, state, 0, params)
+    assert shown[0] != face_down[0]
+    assert (env.get_obs(state, params) == face_down).all()
+    assert (env.observe(key, state, 0, params) == shown).all()
+
+
 def test_custom_limit_and_final_observation():
     env, params = popjym.make_gymnax("RepeatFirstEasy")
     params = params.replace(max_steps_in_episode=1)

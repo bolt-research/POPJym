@@ -65,9 +65,10 @@ class Battleship(POPJymEnv[BattleshipState]):
             current_key, start_key, axis_key, sign_key = jax.random.split(
                 current_key, 4
             )
-            start = jax.random.randint(start_key, (2,), 0, size)
-            axis = jax.random.randint(axis_key, (), 0, 2)
-            sign = jnp.where(jax.random.bernoulli(sign_key), 1, -1)
+            start = jax.random.randint(start_key, (2,), 0, size, dtype=jnp.int32)
+            axis = jax.random.randint(axis_key, (), 0, 2, dtype=jnp.int32)
+            positive = jax.random.bernoulli(sign_key, p=jnp.float32(0.5))
+            sign = jnp.where(positive, 1, -1)
             end = start.at[axis].add(sign * (ship_size - 1))
             in_bounds = jnp.all((end >= 0) & (end < size))
             low = jnp.minimum(start, end)

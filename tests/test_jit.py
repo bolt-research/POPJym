@@ -58,3 +58,14 @@ def test_reset_is_deterministic_for_a_key(env_cls):
     second = env.reset(key)
     equal_leaves = jax.tree.map(lambda a, b: jnp.array_equal(a, b), first, second)
     assert all(bool(x) for x in jax.tree.leaves(equal_leaves))
+
+
+@pytest.mark.parametrize("env_cls", [envs.BattleshipEasy, envs.LabyrinthEscapeEasy])
+def test_seeded_board_is_independent_of_control_precision(env_cls):
+    reset = jax.jit(env_cls().reset)
+    key = jax.random.key(141)
+    with jax.experimental.enable_x64(False):
+        single = reset(key)
+    with jax.experimental.enable_x64(True):
+        double = reset(key)
+    assert all(jax.tree.leaves(jax.tree.map(jnp.array_equal, single, double)))

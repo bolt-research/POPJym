@@ -206,6 +206,8 @@ def flatten(space: Space, value: Any) -> jax.Array:
     if isinstance(space, Discrete):
         return jax.nn.one_hot(value, space.n, dtype=jnp.float32)
     if isinstance(space, MultiDiscrete):
+        if space.nvec.size == 0:
+            return jnp.empty((0,), dtype=jnp.float32)
         values = jnp.asarray(value).reshape(-1)
         return jnp.concatenate(
             [jax.nn.one_hot(values[i], int(n)) for i, n in enumerate(space.nvec.flat)]

@@ -79,8 +79,8 @@ class GymnaxWrapper(Generic[State]):
         return self._env.get_obs(state)
 
     def observe(self, key, state, action=None, params=None):
-        del key, action
-        return self.get_obs(state, params)
+        del key, action, params
+        return self._env.last_observation(state)
 
     def is_terminated(self, state, params=None):
         del params

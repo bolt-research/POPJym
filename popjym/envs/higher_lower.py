@@ -49,7 +49,8 @@ class HigherLower(POPJymEnv[HigherLowerState]):
     def reset(self, key: jax.Array):
         deck = shuffled_deck(key, self.num_decks)
         current = rank(deck[-1]).astype(jnp.int32)
-        counts = jnp.zeros((13,), jnp.int32).at[current].add(1)
+        # POPGym stores these counts in uint8, including for custom deck sizes.
+        counts = jnp.zeros((13,), jnp.uint8).at[current].add(1)
         return current, HigherLowerState(deck, counts, current, jnp.int32(1))
 
     def step(self, key: jax.Array, state: HigherLowerState, action):
@@ -73,7 +74,8 @@ class HigherLower(POPJymEnv[HigherLowerState]):
 
 
 class HigherLowerEasy(HigherLower):
-    pass
+    def __init__(self):
+        super().__init__(num_decks=1)
 
 
 class HigherLowerMedium(HigherLower):

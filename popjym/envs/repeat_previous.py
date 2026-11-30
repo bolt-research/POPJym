@@ -6,6 +6,7 @@ from typing import NamedTuple
 
 import jax
 import jax.numpy as jnp
+import numpy as np
 
 from popjym.core.deck import shuffled_deck, suit
 from popjym.core.env import POPJymEnv
@@ -25,16 +26,23 @@ class RepeatPrevious(POPJymEnv[RepeatPreviousState]):
     def __init__(self, num_decks: int = 1, k: int = 4):
         self.num_decks = num_decks
         self.num_cards = 52 * num_decks
-        if not 1 <= k < self.num_cards:
-            raise ValueError("k must be positive and smaller than the number of cards")
+        if not 0 <= k < self.num_cards:
+            raise ValueError("k must be nonnegative and smaller than the number of cards")
         self.k = k
         self.max_episode_length = self.num_cards - 1
         self.action_space = self.observation_space = Discrete(4)
-        self.state_space = TupleSpace((MultiDiscrete((4,) * k), Box(0, 1, (4,))))
+        self.state_space = TupleSpace(
+            (MultiDiscrete(np.full(k, 4, dtype=np.int32)), Box(0, 1, (4,)))
+        )
 
     def get_state(self, state):
-        indices = state.t - self.k + jnp.arange(self.k)
-        cards = jnp.where(indices >= 0, state.history[jnp.maximum(indices, 0)], 0)
+        if self.k == 0:
+            # Upstream hand[-0:] is the whole dealt hand. Only the initial
+            # one-card hand broadcasts into the declared empty history.
+            cards = jnp.broadcast_to(state.history[:state.t], (0,))
+        else:
+            indices = state.t - self.k + jnp.arange(self.k)
+            cards = jnp.where(indices >= 0, state.history[jnp.maximum(indices, 0)], 0)
         return cards, (1 - state.dealt_counts / (self.num_cards / 4)).astype(
             jnp.float32
         )
@@ -62,7 +70,9 @@ class RepeatPrevious(POPJymEnv[RepeatPreviousState]):
     def step(self, key: jax.Array, state: RepeatPreviousState, action):
         del key
         eligible = state.t >= self.k
-        target = state.history[jnp.maximum(state.t - self.k, 0)]
+        # Indexing POPGym's dealt hand by -k selects the first card when k is zero.
+        target_index = 0 if self.k == 0 else jnp.maximum(state.t - self.k, 0)
+        target = state.history[target_index]
         correct = jnp.asarray(action, dtype=jnp.int32) == target
         reward = jnp.where(
             eligible, jnp.where(correct, 1.0, -1.0) / (self.num_cards - self.k), 0.0

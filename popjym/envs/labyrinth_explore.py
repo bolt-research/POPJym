@@ -37,7 +37,7 @@ class LabyrinthExplore(MazeEnv):
             new_square, 1.0 / jnp.sum(state.grid == FREE), self.neg_reward_scale
         ).astype(jnp.float32)
         terminated = jnp.all((state.grid != OBSTACLE) == explored)
-        truncated = curr_step == self.max_episode_length - 1
+        truncated = self.is_truncated(next_state)
         info = {"position": jnp.array([position[1], position[0]], jnp.int32)}
         return (
             self._observation(next_state, action),

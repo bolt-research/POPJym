@@ -66,7 +66,8 @@ class RepeatFirst(POPJymEnv[RepeatFirstState]):
 
 
 class RepeatFirstEasy(RepeatFirst):
-    pass
+    def __init__(self):
+        super().__init__(num_decks=1)
 
 
 class RepeatFirstMedium(RepeatFirst):

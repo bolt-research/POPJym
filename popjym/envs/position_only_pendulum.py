@@ -6,6 +6,7 @@ from typing import NamedTuple
 
 import jax
 import jax.numpy as jnp
+import numpy as np
 
 from popjym.core.env import POPJymEnv
 from popjym.core.spaces import Box
@@ -31,9 +32,14 @@ class PositionOnlyPendulum(POPJymEnv[PendulumState]):
     mass = 1.0
     length = 1.0
 
-    def __init__(self, max_episode_length: int = 200, noise_sigma: float = 0.0):
+    def __init__(
+        self, max_episode_length: int = 200, noise_sigma: float = 0.0, *, g: float = 10.0
+    ):
+        # Gymnasium keeps the latent angle and angular velocity in float64.
+        jax.config.update("jax_enable_x64", True)
         self.max_episode_length = max_episode_length
         self.noise_sigma = noise_sigma
+        self.gravity = g
         self.action_space = Box(-self.max_torque, self.max_torque, (1,))
         self.observation_space = Box(-1.0, 1.0, (2,))
         self.state_space = Box(
@@ -41,7 +47,8 @@ class PositionOnlyPendulum(POPJymEnv[PendulumState]):
         )
 
     def get_state(self, state):
-        return jnp.concatenate((self._observe(state.physical), state.physical[1:]))
+        theta, velocity = state.physical
+        return jnp.array([jnp.cos(theta), jnp.sin(theta), velocity], jnp.float32)
 
     def get_obs(self, state):
         return state.last_obs
@@ -56,22 +63,34 @@ class PositionOnlyPendulum(POPJymEnv[PendulumState]):
         return jnp.array([jnp.cos(physical[0]), jnp.sin(physical[0])], jnp.float32)
 
     def _add_noise(self, key: jax.Array, obs: jax.Array) -> jax.Array:
-        if self.noise_sigma == 0:
+        if not np.any(self.noise_sigma):
             return obs
-        noise = jax.random.normal(key, obs.shape, dtype=jnp.float32) * self.noise_sigma
+        draw = jax.random.normal(key, obs.shape, dtype=jnp.float64)
+        noise = (draw * jnp.asarray(self.noise_sigma)).astype(jnp.float32)
         return jnp.clip(obs + noise, -1.0, 1.0)
 
-    def reset(self, key: jax.Array):
+    def reset(self, key: jax.Array, *, options: dict | None = None):
+        options = options or {}
+        x_init = options.get("x_init", jnp.pi)
+        y_init = options.get("y_init", 1.0)
+        if not isinstance(x_init, jax.core.Tracer) and not isinstance(y_init, jax.core.Tracer):
+            x_init, y_init = float(x_init), float(y_init)
+            if x_init < 0 or y_init < 0:
+                raise ValueError("Pendulum reset requires nonnegative x_init and y_init")
         init_key, noise_key = jax.random.split(key)
         theta_key, velocity_key = jax.random.split(init_key)
-        theta = jax.random.uniform(theta_key, (), minval=-jnp.pi, maxval=jnp.pi)
-        theta_dot = jax.random.uniform(velocity_key, (), minval=-1.0, maxval=1.0)
-        physical = jnp.array([theta, theta_dot], dtype=jnp.float32)
+        theta = jax.random.uniform(
+            theta_key, (), dtype=jnp.float64, minval=-x_init, maxval=x_init
+        )
+        theta_dot = jax.random.uniform(
+            velocity_key, (), dtype=jnp.float64, minval=-y_init, maxval=y_init
+        )
+        physical = jnp.array([theta, theta_dot], dtype=jnp.float64)
         obs = self._add_noise(noise_key, self._observe(physical))
         return obs, PendulumState(physical, jnp.int32(0), obs)
 
     def step(self, key: jax.Array, state: PendulumState, action):
-        theta, theta_dot = state.physical
+        theta, theta_dot = state.physical.astype(jnp.float64)
         torque = jnp.clip(
             jnp.asarray(action).reshape(-1)[0], -self.max_torque, self.max_torque
         )
@@ -82,7 +101,7 @@ class PositionOnlyPendulum(POPJymEnv[PendulumState]):
         ) * self.dt
         theta_dot = jnp.clip(theta_dot, -self.max_speed, self.max_speed)
         theta += theta_dot * self.dt
-        physical = jnp.array([theta, theta_dot], dtype=jnp.float32)
+        physical = jnp.array([theta, theta_dot], dtype=jnp.float64)
         raw_reward = -cost
         low = -16.2736044
         transformed = (raw_reward + (0.0 - low) / 2) / ((0.0 - low) / 2)

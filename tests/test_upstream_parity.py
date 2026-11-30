@@ -51,10 +51,14 @@ def test_all_difficulty_spaces_and_metadata_match_upstream(env_id):
         assert env.max_episode_length == limit
 
 
+def family_name(env):
+    return next(cls.__name__ for cls in type(env).__mro__ if cls in envs.ALL_BASE)
+
+
 def synchronize(env, ref, obs, state):
     # Own the initial buffers: upstream step() mutates its NumPy arrays in place.
     # jnp.asarray can alias aligned CPU buffers, so explicitly request copies.
-    name = type(env).__name__
+    name = family_name(env)
     if name in ("RepeatFirst", "RepeatPrevious", "HigherLower", "Autoencode"):
         state = state._replace(deck=jnp.array(ref.deck.idx, jnp.int32, copy=True))
     if name == "RepeatFirst":
@@ -70,7 +74,7 @@ def synchronize(env, ref, obs, state):
     elif name == "HigherLower":
         state = state._replace(
             current_rank=jnp.int32(obs),
-            rank_counts=jnp.array(ref.state, jnp.int32, copy=True),
+            rank_counts=jnp.array(ref.state, copy=True),
         )
     elif name == "CountRecall":
         state = state._replace(
@@ -94,12 +98,9 @@ def synchronize(env, ref, obs, state):
         state = state._replace(bandits=jnp.array(ref.bandits, copy=True))
     elif "CartPole" in name or "Pendulum" in name:
         state = state._replace(
-            physical=jnp.array(ref.state, jnp.float32, copy=True),
+            physical=jnp.array(ref.state, jnp.float64, copy=True),
             last_obs=jnp.array(obs, copy=True),
         )
-        if name == "VelocityOnlyCartPole":
-            # Deliberate correction: upstream reset emits positions instead.
-            state = state._replace(last_obs=state.physical[jnp.array([1, 3])])
     elif name.startswith("Labyrinth"):
         state = state._replace(
             grid=jnp.array(ref.maze.grid, jnp.int32, copy=True),
@@ -147,10 +148,11 @@ class SharedDraw:
         self.key = key
 
     def random(self):
-        return float(jax.random.uniform(self.key))
+        return float(jax.random.uniform(self.key, dtype=jnp.float32))
 
     def normal(self, mean, sigma):
-        return mean + np.asarray(jax.random.normal(self.key, np.shape(sigma))) * sigma
+        draw = jax.random.normal(self.key, np.shape(sigma), dtype=jnp.float64)
+        return mean + np.asarray(draw) * sigma
 
 
 def maze_route(grid, start, goal):
@@ -178,7 +180,7 @@ def maze_route(grid, start, goal):
 
 
 def action_sequence(env, ref, rng):
-    name = type(env).__name__
+    name = family_name(env)
     if name == "Concentration":
         groups = defaultdict(list)
         for i, value in enumerate(ref.state):
@@ -205,19 +207,19 @@ def action_sequence(env, ref, rng):
     return rng.integers(env.action_space.n, size=env.max_episode_length)
 
 
-@pytest.mark.parametrize("env_cls", envs.ALL_BASE)
+@pytest.mark.parametrize("env_cls", envs.ALL)
 def test_full_trajectory_and_privileged_state_match_upstream(env_cls):
     env, ref = env_cls(), getattr(popgym.envs, env_cls.__name__)()
+    name = family_name(env)
     obs, _ = ref.reset(seed=17)
     _, state = env.reset(jax.random.key(3))
     state = synchronize(env, ref, obs, state)
     assert_tree_close(env.get_state(state), ref.get_state())
-    if env_cls.__name__ != "VelocityOnlyCartPole":
-        assert_tree_close(env.get_obs(state), obs)
+    assert_tree_close(env.get_obs(state), obs)
     step = jax.jit(env.step)
     for t, action in enumerate(action_sequence(env, ref, np.random.default_rng(9))):
         key = jax.random.key(t + 100)
-        if "Noisy" in env_cls.__name__ or env_cls.__name__ == "MultiarmedBandit":
+        if "Noisy" in name or name == "MultiarmedBandit":
             ref._np_random = SharedDraw(key)
         expected, reward, terminated, truncated, info = ref.step(action)
         actual, state, r, term, trunc, actual_info = step(
@@ -228,7 +230,9 @@ def test_full_trajectory_and_privileged_state_match_upstream(env_cls):
         assert bool(term) == terminated
         assert bool(trunc) == truncated
         assert_tree_close(env.get_state(state), ref.get_state())
-        assert_tree_close(env.get_obs(state), actual)
+        assert_tree_close(env.last_observation(state), actual)
+        if name == "Concentration":
+            assert_tree_close(env.get_obs(state), ref.get_obs())
         assert bool(env.is_terminated(state)) == terminated
         assert bool(env.is_truncated(state)) == truncated
         for key in info:

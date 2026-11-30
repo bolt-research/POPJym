@@ -59,7 +59,7 @@ def test_state_observation_and_metadata_contract(env_id):
     for _ in range(3):
         assert bool(jax.jit(env.state_space.contains)(jax.jit(env.get_state)(state)))
         leaves = jax.tree.leaves(
-            jax.tree.map(lambda a, b: (a == b).all(), observation, env.get_obs(state))
+            jax.tree.map(lambda a, b: (a == b).all(), observation, env.last_observation(state))
         )
         assert all(bool(x) for x in leaves)
         key, action_key, step_key = jax.random.split(key, 3)

@@ -59,8 +59,12 @@ class POPJymEnv(ABC, Generic[State]):
 
     @abstractmethod
     def get_obs(self, state: State) -> Any:
-        """Last observation, including any sampled sensor noise."""
+        """Observation of the current environment state."""
         raise NotImplementedError
+
+    def last_observation(self, state: State) -> Any:
+        """Observation returned by the most recent reset or step."""
+        return self.get_obs(state)
 
     @abstractmethod
     def elapsed_steps(self, state: State) -> jax.Array:

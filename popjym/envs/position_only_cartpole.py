@@ -20,6 +20,7 @@ class CartPoleState(NamedTuple):
 
 
 class _CartPole(POPJymEnv[CartPoleState]):
+    _noisy_observations = False
     gravity = 9.8
     masscart = 1.0
     masspole = 0.1
@@ -36,10 +37,14 @@ class _CartPole(POPJymEnv[CartPoleState]):
         max_episode_length: int = 200,
         observable: str = "position",
         noise_sigma: float = 0.0,
+        sutton_barto_reward: bool = False,
     ):
+        # Gymnasium integrates in float64, including its strict terminal checks.
+        jax.config.update("jax_enable_x64", True)
         self.max_episode_length = max_episode_length
         self.observable = observable
         self.noise_sigma = noise_sigma
+        self.sutton_barto_reward = sutton_barto_reward
         self.action_space = Discrete(2)
         high = np.array(
             [2 * self.x_threshold, 2 * self.theta_threshold_radians]
@@ -55,7 +60,7 @@ class _CartPole(POPJymEnv[CartPoleState]):
         self.state_space = Box(-state_high, state_high)
 
     def get_state(self, state):
-        return state.physical
+        return state.physical.astype(jnp.float32)
 
     def get_obs(self, state):
         return state.last_obs
@@ -64,19 +69,16 @@ class _CartPole(POPJymEnv[CartPoleState]):
         return state.num_steps
 
     def is_terminated(self, state):
-        return (jnp.abs(state.physical[0]) > self.x_threshold) | (
-            jnp.abs(state.physical[2]) > self.theta_threshold_radians
+        physical = state.physical.astype(jnp.float64)
+        return (jnp.abs(physical[0]) > self.x_threshold) | (
+            jnp.abs(physical[2]) > self.theta_threshold_radians
         )
 
-    def _observe(self, physical: jax.Array) -> jax.Array:
-        if self.observable == "position":
-            return physical[jnp.array([0, 2])]
-        return physical[jnp.array([1, 3])]
-
     def _add_noise(self, key: jax.Array, obs: jax.Array) -> jax.Array:
-        if self.noise_sigma == 0:
+        if not self._noisy_observations and not np.any(self.noise_sigma):
             return obs
-        noise = jax.random.normal(key, obs.shape, dtype=jnp.float32) * self.noise_sigma
+        draw = jax.random.normal(key, obs.shape, dtype=jnp.float64)
+        noise = (draw * jnp.asarray(self.noise_sigma)).astype(jnp.float32)
         if self.observable == "position":
             high = jnp.array(
                 [2 * self.x_threshold, 2 * self.theta_threshold_radians], jnp.float32
@@ -84,16 +86,24 @@ class _CartPole(POPJymEnv[CartPoleState]):
             return jnp.clip(obs + noise, -high, high)
         return obs + noise
 
-    def reset(self, key: jax.Array):
+    def reset(self, key: jax.Array, *, options: dict | None = None):
+        options = options or {}
+        low = options.get("low", -0.05)
+        high = options.get("high", 0.05)
+        if not isinstance(low, jax.core.Tracer) and not isinstance(high, jax.core.Tracer):
+            low, high = float(low), float(high)
+            if low > high:
+                raise ValueError("CartPole reset requires low <= high")
         init_key, noise_key = jax.random.split(key)
         physical = jax.random.uniform(
-            init_key, (4,), minval=-0.05, maxval=0.05, dtype=jnp.float32
+            init_key, (4,), minval=low, maxval=high, dtype=jnp.float64
         )
-        obs = self._add_noise(noise_key, self._observe(physical))
+        # POPGym's VelocityOnlyCartPole also emits positions on reset.
+        obs = self._add_noise(noise_key, physical[::2].astype(jnp.float32))
         return obs, CartPoleState(physical, jnp.int32(0), obs)
 
     def step(self, key: jax.Array, state: CartPoleState, action):
-        x, x_dot, theta, theta_dot = state.physical
+        x, x_dot, theta, theta_dot = state.physical.astype(jnp.float64)
         force = jnp.where(jnp.asarray(action) == 1, self.force_mag, -self.force_mag)
         costheta = jnp.cos(theta)
         sintheta = jnp.sin(theta)
@@ -111,28 +121,30 @@ class _CartPole(POPJymEnv[CartPoleState]):
                 theta + self.tau * theta_dot,
                 theta_dot + self.tau * thetaacc,
             ],
-            dtype=jnp.float32,
+            dtype=jnp.float64,
         )
         num_steps = state.num_steps + 1
-        terminated = (
-            (physical[0] < -self.x_threshold)
-            | (physical[0] > self.x_threshold)
-            | (physical[2] < -self.theta_threshold_radians)
-            | (physical[2] > self.theta_threshold_radians)
-        )
         truncated = num_steps >= self.max_episode_length
-        obs = self._add_noise(key, self._observe(physical))
+        obs = physical[::2] if self.observable == "position" else physical[1::2]
+        obs = self._add_noise(key, obs.astype(jnp.float32))
         next_state = CartPoleState(physical, num_steps, obs)
+        terminated = self.is_terminated(next_state)
         reward = jnp.float32(1.0 / self.max_episode_length)
+        if self.sutton_barto_reward:
+            # POPGym maps Gymnasium's zero reward to -1 and any nonzero reward to +1/H.
+            reward = jnp.where(terminated, reward, jnp.float32(-1.0))
         return obs, next_state, reward, terminated, truncated, {}
 
 
 class PositionOnlyCartPole(_CartPole):
-    def __init__(self, max_episode_length: int = 200, noise_sigma: float = 0.0):
+    def __init__(
+        self, max_episode_length: int = 200, noise_sigma: float = 0.0, *,
+        sutton_barto_reward: bool = False,
+    ):
         super().__init__(
             max_episode_length=max_episode_length,
-            observable="position",
             noise_sigma=noise_sigma,
+            sutton_barto_reward=sutton_barto_reward,
         )
 
 
@@ -141,10 +153,10 @@ class PositionOnlyCartPoleEasy(PositionOnlyCartPole):
 
 
 class PositionOnlyCartPoleMedium(PositionOnlyCartPole):
-    def __init__(self):
+    def __init__(self, *args, **kwargs):
         super().__init__(max_episode_length=400)
 
 
 class PositionOnlyCartPoleHard(PositionOnlyCartPole):
-    def __init__(self):
+    def __init__(self, *args, **kwargs):
         super().__init__(max_episode_length=600)

@@ -34,7 +34,7 @@ class LabyrinthEscape(MazeEnv):
         reward = (self.neg_reward_scale + at_goal.astype(jnp.float32)).astype(
             jnp.float32
         )
-        truncated = curr_step == self.max_episode_length - 1
+        truncated = self.is_truncated(next_state)
         info = {"position": jnp.array([position[1], position[0]], jnp.int32)}
         return (
             self._observation(next_state, action),

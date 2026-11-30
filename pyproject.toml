@@ -19,19 +19,7 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
-baselines = [
-  "equinox>=0.13.2",
-  "optax>=0.2.4",
-  "memax[equinox] @ git+https://github.com/smorad/memax.git@53d942479e0ae3c65671db1cdb42b2ddafa87b1c",
-]
 reference = ["popgym[navigation]==1.0.7", "gymnax>=1.0.0"]
-wandb = ["wandb>=0.19.0"]
-
-[project.scripts]
-popjym-ppo = "popjym.baselines.train:main"
-
-[tool.hatch.metadata]
-allow-direct-references = true
 
 [dependency-groups]
 dev = [

@@ -4,12 +4,17 @@ from popjym.envs.position_only_pendulum import PositionOnlyPendulum
 
 
 class NoisyPositionOnlyPendulum(PositionOnlyPendulum):
-    def __init__(self, noise_sigma: float = 0.1, max_episode_length: int = 200):
-        super().__init__(max_episode_length=max_episode_length, noise_sigma=noise_sigma)
+    def __init__(
+        self, noise_sigma: float = 0.1, max_episode_length: int = 200, *, g: float = 10.0
+    ):
+        super().__init__(
+            max_episode_length=max_episode_length, noise_sigma=noise_sigma, g=g
+        )
 
 
 class NoisyPositionOnlyPendulumEasy(NoisyPositionOnlyPendulum):
-    pass
+    def __init__(self):
+        super().__init__(noise_sigma=0.1)
 
 
 class NoisyPositionOnlyPendulumMedium(NoisyPositionOnlyPendulum):

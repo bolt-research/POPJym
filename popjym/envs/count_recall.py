@@ -28,7 +28,7 @@ class CountRecall(POPJymEnv[CountRecallState]):
     def __init__(
         self, num_decks: int = 1, error_clamp: float = 0.5, deck_type: str = "colors"
     ):
-        del error_clamp  # Kept for source API compatibility; upstream does not use it.
+        self.error_clamp = error_clamp  # POPGym exposes this alongside its binary reward.
         self.num_decks = num_decks
         self.num_cards = 52 * num_decks
         self.deck_type = deck_type
@@ -110,10 +110,10 @@ class CountRecallEasy(CountRecall):
 
 
 class CountRecallMedium(CountRecall):
-    def __init__(self):
+    def __init__(self, *args, **kwargs):
         super().__init__(num_decks=2, deck_type="suits")
 
 
 class CountRecallHard(CountRecall):
-    def __init__(self):
+    def __init__(self, *args, **kwargs):
         super().__init__(num_decks=4, deck_type="ranks")
