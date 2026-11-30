@@ -1,6 +1,6 @@
 # POPJym
 
-POPJym reimplements the environments from POPGym 1.0.7 in pure JAX for experiments on memory in reinforcement learning. It includes 16 task families, each with Easy, Medium, and Hard settings (48 environments). Both `reset` and `step` support `jax.jit` and `jax.vmap`. [Original POPGym implementation](https://github.com/proroklab/popgym/tree/410d5aa626dae8024f498354d8781a0d1870c399)
+POPJym reimplements the environments from POPGym in pure JAX for experiments on memory in reinforcement learning. It includes 16 task families, each with Easy, Medium, and Hard settings (48 environments). Both `reset` and `step` support `jax.jit` and `jax.vmap`. [Original POPGym implementation](https://github.com/proroklab/popgym/tree/410d5aa626dae8024f498354d8781a0d1870c399)
 
 ## Comparison with popjaxrl
 
@@ -13,7 +13,7 @@ Chris Lu and colleagues released an earlier JAX implementation of POPGym in popj
 | RepeatFirstEasy | [A 52-card deck allowed 52 guesses and a perfect return of 52/51.](https://github.com/luchris429/popjaxrl/blob/12e5d42be3a6bde81cce4234f8be4e119e4318b6/envs/environments/popgym_repeat_first.py#L33-L39) | The first card is dealt at reset, leaving 51 guesses and a perfect return of 1. |
 | MineSweeper | [Clearing every safe square in succession left the episode running.](https://github.com/luchris429/popjaxrl/blob/12e5d42be3a6bde81cce4234f8be4e119e4318b6/envs/environments/popgym_minesweeper.py#L39-L53) | Clearing the last safe square ends the episode. |
 
-Tests compare all 48 variants with POPGym 1.0.7, including their spaces, observations, rewards, privileged states, and termination and truncation flags over a complete episode. The trajectory tests share the initial state and stochastic draws because JAX and NumPy use different random number generators.
+Tests compare all 48 variants with POPGym, including their spaces, observations, rewards, privileged states, and termination and truncation flags over a complete episode. The trajectory tests share the initial state and stochastic draws because JAX and NumPy use different random number generators.
 
 Creating a CartPole or Pendulum environment enables JAX's process-wide `jax_enable_x64` setting. These environments integrate their physical states in float64 and expose float32 observations, following Gymnasium's numerical convention. As in POPGym, `VelocityOnlyCartPole` returns positions at reset and velocities on subsequent steps.
 
