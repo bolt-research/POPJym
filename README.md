@@ -58,5 +58,3 @@ If you use POPJym in your work, please cite this software and the original POPGy
   url       = {https://openreview.net/forum?id=chDrutUTs0K}
 }
 ```
-
-[MIT License](LICENSE)
