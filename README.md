@@ -39,7 +39,7 @@ If you use popjym in your work, please cite this software and the original POPGy
 
 ```bibtex
 @software{wang2026popjym,
-  author  = {Zekang, Wang and Zhe, He},
+  author  = {Zekang Wang and Zhe He},
   title   = {{popjym}},
   year    = {2026},
   version = {0.1.0},
