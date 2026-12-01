@@ -1,12 +1,12 @@
-# POPJym
+# popjym
 
-POPJym reimplements the environments from POPGym in pure JAX for experiments on memory in reinforcement learning. It includes 16 task families, each with Easy, Medium, and Hard settings (48 environments). Both `reset` and `step` support `jax.jit` and `jax.vmap`. [Original POPGym implementation](https://github.com/proroklab/popgym/tree/410d5aa626dae8024f498354d8781a0d1870c399)
+popjym reimplements the environments from POPGym in pure JAX for experiments on memory in reinforcement learning. It includes 16 task families, each with Easy, Medium, and Hard settings (48 environments). Both `reset` and `step` support `jax.jit` and `jax.vmap`. [Original POPGym implementation](https://github.com/proroklab/popgym/tree/410d5aa626dae8024f498354d8781a0d1870c399)
 
 ## Comparison with popjaxrl
 
-Chris Lu and colleagues released an earlier JAX implementation of POPGym in popjaxrl. POPJym restores several task rules from the original benchmark. [popjaxrl repository](https://github.com/luchris429/popjaxrl)
+Chris Lu and colleagues released an earlier JAX implementation of POPGym in popjaxrl. popjym restores several task rules from the original benchmark. [popjaxrl repository](https://github.com/luchris429/popjaxrl)
 
-| Task | Earlier popjaxrl behavior (source) | POPJym behavior |
+| Task | Earlier popjaxrl behavior (source) | popjym behavior |
 | --- | --- | --- |
 | CountRecallEasy | The agent could answer only 0 or 1. [popjaxrl issue #10](https://github.com/luchris429/popjaxrl/issues/10) | The agent can report any count from 0 through 26. |
 | Autoencode | [The agent saw a blank observation for every card during the watch phase.](https://github.com/luchris429/popjaxrl/blob/12e5d42be3a6bde81cce4234f8be4e119e4318b6/envs/environments/popgym_autoencode.py#L71-L77) | The agent sees each suit in order, then recalls the suits in reverse. |
@@ -15,10 +15,10 @@ Chris Lu and colleagues released an earlier JAX implementation of POPGym in popj
 
 ## Quick start
 
-Install the [POPJym 0.1.0 release on PyPI](https://pypi.org/project/POPJym/0.1.0/).
+Install the [popjym 0.1.0 release on PyPI](https://pypi.org/project/popjym/0.1.0/).
 
 ```bash
-python -m pip install POPJym==0.1.0
+python -m pip install popjym==0.1.0
 ```
 
 ```python
@@ -35,15 +35,15 @@ obs, state, reward, terminated, truncated, info = jax.jit(env.step)(
 
 ## Citation
 
-If you use POPJym in your work, please cite this software and the original POPGym benchmark paper by Morad et al.
+If you use popjym in your work, please cite this software and the original POPGym benchmark paper by Morad et al.
 
 ```bibtex
 @software{wang2026popjym,
-  author  = {Wang, Zekang and He, Zhe},
-  title   = {{POPJym}},
+  author  = {Zekang, Wang and Zhe, He},
+  title   = {{popjym}},
   year    = {2026},
   version = {0.1.0},
-  url     = {https://github.com/bolt-research/POPJym}
+  url     = {https://github.com/bolt-research/popjym}
 }
 ```
 
