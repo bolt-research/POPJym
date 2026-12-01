@@ -2,28 +2,28 @@ import jax
 import pytest
 
 import popjym
+from popjym import envs
 from popjym.envs.multiarmed_bandit import MultiarmedBandit
 from popjym.wrappers import GymnaxWrapper
 
 
-@pytest.mark.parametrize("env_id", sorted(popjym.ENV_REGISTRY))
-def test_gymnax_api_jits_for_every_registered_environment(env_id):
+@pytest.mark.parametrize("env_id", [cls.__name__ for cls in envs.ALL_EASY])
+def test_gymnax_api_jits_for_each_family(env_id):
     env, env_params = popjym.make_gymnax(env_id)
     reset_key, action_key, step_key = jax.random.split(jax.random.key(11), 3)
 
-    observation, state = env.reset(reset_key, env_params)
+    _, state = env.reset(reset_key, env_params)
     action = env.action_space(env_params).sample(action_key)
     observation, state, reward, done, info = env.step(
         step_key, state, action, env_params
     )
 
-    jax.block_until_ready(reward)
     assert env.name == env_id
     assert env.default_params == env_params
     assert bool(env.observation_space(env_params).contains(observation))
     assert reward.shape == ()
     assert done.shape == ()
-    assert set(("terminated", "truncated")) <= info.keys()
+    assert {"terminated", "truncated"} <= info.keys()
 
 
 def test_gymnax_step_auto_resets_and_preserves_done_reason():

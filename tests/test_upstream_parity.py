@@ -4,7 +4,7 @@ Install the reference extra to run. PRNG implementations intentionally differ;
 boards/decks/physics and stochastic draws are synchronized before comparison.
 """
 
-from collections import defaultdict, deque
+from collections import defaultdict
 
 import jax
 import jax.numpy as jnp
@@ -14,6 +14,7 @@ import pytest
 popgym = pytest.importorskip("popgym")
 import popjym
 from popjym import envs
+from tests.maze import maze_paths
 
 
 def assert_tree_close(actual, expected):
@@ -155,30 +156,6 @@ class SharedDraw:
         return mean + np.asarray(draw) * sigma
 
 
-def maze_route(grid, start, goal):
-    queue, previous = deque([start]), {start: None}
-    deltas = [(0, -1), (0, 1), (-1, 0), (1, 0)]
-    while queue:
-        pos = queue.popleft()
-        if pos == goal:
-            break
-        for action, (dy, dx) in enumerate(deltas):
-            nxt = pos[0] + dy, pos[1] + dx
-            if (
-                0 <= nxt[0] < grid.shape[0]
-                and 0 <= nxt[1] < grid.shape[1]
-                and grid[nxt] != 1
-                and nxt not in previous
-            ):
-                previous[nxt] = (pos, action)
-                queue.append(nxt)
-    result = []
-    while previous[goal] is not None:
-        goal, action = previous[goal]
-        result.append(action)
-    return result[::-1]
-
-
 def action_sequence(env, ref, rng):
     name = family_name(env)
     if name == "Concentration":
@@ -199,7 +176,7 @@ def action_sequence(env, ref, rng):
         )
         route = []
         for goal in goals:
-            route.extend(maze_route(grid, position, goal))
+            route.extend(maze_paths(grid, position)[goal])
             position = goal
         return route
     if "Pendulum" in name:

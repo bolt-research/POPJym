@@ -3,8 +3,40 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from popjym.core.maze import NONE, OBSTACLE
+from popjym.core.maze import GOAL, NONE, OBSTACLE
 from popjym.envs import LabyrinthEscape, LabyrinthExplore
+from tests.maze import maze_paths
+
+
+def test_shortest_path_reaches_goal():
+    env = LabyrinthEscape()
+    key = jax.random.key(0)
+    _, state = env.reset(key)
+    grid = np.asarray(state.grid)
+    start = tuple(np.asarray(state.position))
+    goal = tuple(np.argwhere(grid == GOAL)[0])
+    actions = maze_paths(grid, start)[goal]
+
+    total = 0.0
+    for index, action in enumerate(actions):
+        _, state, reward, terminated, truncated, _ = env.step(key, state, action)
+        total += float(reward)
+        assert bool(terminated) == (index == len(actions) - 1)
+        assert not bool(truncated)
+    assert np.isclose(total, 1.0 + len(actions) * env.neg_reward_scale)
+
+
+def test_maze_is_connected_and_agent_never_enters_walls():
+    env = LabyrinthExplore()
+    key = jax.random.key(0)
+    _, state = env.reset(key)
+    grid = np.asarray(state.grid)
+    start = tuple(np.asarray(state.position))
+    assert len(maze_paths(grid, start)) == np.count_nonzero(grid != OBSTACLE)
+
+    for action in range(4):
+        _, moved, *_ = env.step(key, state, action)
+        assert grid[tuple(np.asarray(moved.position))] != OBSTACLE
 
 
 @pytest.mark.parametrize("dims", [(6, 10), (10, 6)])

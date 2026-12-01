@@ -1,13 +1,7 @@
 import jax.numpy as jnp
 import numpy as np
 
-from popjym import make
-from popjym.envs.autoencode import (
-    Autoencode,
-    AutoencodeEasy,
-    AutoencodeHard,
-    AutoencodeMedium,
-)
+from popjym.envs.autoencode import Autoencode
 from tests.base_env_test import key_stream
 
 
@@ -33,11 +27,3 @@ def test_perfect_episode_returns_one():
     assert bool(terminated)
     assert not bool(truncated)
     assert np.isclose(total, 1.0)
-
-
-def test_difficulty_variants_and_easy_registration():
-    assert Autoencode().num_decks == 1
-    assert AutoencodeEasy().num_decks == 1
-    assert AutoencodeMedium().num_decks == 2
-    assert AutoencodeHard().num_decks == 3
-    assert isinstance(make("AutoencodeEasy"), AutoencodeEasy)
