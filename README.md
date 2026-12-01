@@ -15,7 +15,7 @@ Chris Lu and colleagues released an earlier JAX implementation of POPGym in popj
 
 ## Quick start
 
-See the [popjym 0.1.0 release on PyPI](https://pypi.org/project/popjym/0.1.0/).
+See the [popjym 0.1.0.post1 release on PyPI](https://pypi.org/project/popjym/0.1.0.post1/).
 
 ```bash
 pip install popjym
@@ -42,7 +42,7 @@ If you use popjym in your work, please cite this software and the original POPGy
   author  = {Zekang Wang and Zhe He},
   title   = {{popjym}},
   year    = {2026},
-  version = {0.1.0},
+  version = {0.1.0.post1},
   url     = {https://github.com/bolt-research/popjym}
 }
 ```

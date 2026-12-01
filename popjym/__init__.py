@@ -17,7 +17,7 @@ from popjym.envs import ALL
 from popjym.registry import ENV_REGISTRY, make, make_gymnax, registered_envs
 from popjym.wrappers import EnvParams, GymnaxWrapper
 
-__version__ = "0.1.0"
+__version__ = "0.1.0.post1"
 
 __all__ = [
     "ALL",
