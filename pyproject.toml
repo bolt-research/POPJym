@@ -3,7 +3,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "popjym"
+name = "POPJym"
 version = "0.1.0"
 description = "Pure JAX, JIT-compatible ports of the POPGym environments"
 readme = "README.md"
