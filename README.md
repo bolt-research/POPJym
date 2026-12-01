@@ -15,10 +15,10 @@ Chris Lu and colleagues released an earlier JAX implementation of POPGym in popj
 
 ## Quick start
 
-Install the [popjym 0.1.0 release on PyPI](https://pypi.org/project/popjym/0.1.0/).
+See the [popjym 0.1.0 release on PyPI](https://pypi.org/project/popjym/0.1.0/).
 
 ```bash
-python -m pip install popjym==0.1.0
+pip install popjym
 ```
 
 ```python
