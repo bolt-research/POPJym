@@ -4,7 +4,7 @@ popjym reimplements the environments from POPGym in pure JAX for experiments on 
 
 ## Comparison with popjaxrl
 
-Chris Lu and colleagues released an earlier JAX implementation of POPGym in popjaxrl. popjym restores several task rules from the original benchmark. [popjaxrl repository](https://github.com/luchris429/popjaxrl)
+[popjaxrl](https://github.com/luchris429/popjaxrl) provides an earlier JAX implementation of POPGym, and [FLAIROx/popjym](https://github.com/FLAIROx/popjym) packages those environments. The table compares popjaxrl with this project on four tasks where this implementation restores the original POPGym rules.
 
 | Task | Earlier popjaxrl behavior (source) | popjym behavior |
 | --- | --- | --- |
@@ -14,8 +14,6 @@ Chris Lu and colleagues released an earlier JAX implementation of POPGym in popj
 | MineSweeper | [Clearing every safe square in succession left the episode running.](https://github.com/luchris429/popjaxrl/blob/12e5d42be3a6bde81cce4234f8be4e119e4318b6/envs/environments/popgym_minesweeper.py#L39-L53) | Clearing the last safe square ends the episode. |
 
 ## Quick start
-
-See the [popjym 0.1.0.post1 release on PyPI](https://pypi.org/project/popjym/0.1.0.post1/).
 
 ```bash
 pip install popjym
@@ -35,7 +33,7 @@ obs, state, reward, terminated, truncated, info = jax.jit(env.step)(
 
 ## Citation
 
-If you use popjym in your work, please cite this software and the original POPGym benchmark paper by Morad et al.
+If you use popjym in your work, please cite this software and the original POPGym benchmark paper.
 
 ```bibtex
 @software{wang2026popjym,
@@ -56,3 +54,5 @@ If you use popjym in your work, please cite this software and the original POPGy
   url       = {https://openreview.net/forum?id=chDrutUTs0K}
 }
 ```
+
+For the earlier JAX implementation in `popjaxrl`, see [Structured State Space Models for In-Context Reinforcement Learning (NeurIPS 2023)](https://proceedings.neurips.cc/paper_files/paper/2023/hash/92d3d2a9801211ca3693ccb2faa1316f-Abstract-Conference.html).
