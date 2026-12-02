@@ -54,5 +54,3 @@ If you use popjym in your work, please cite this software and the original POPGy
   url       = {https://openreview.net/forum?id=chDrutUTs0K}
 }
 ```
-
-For the earlier JAX implementation in `popjaxrl`, see [Structured State Space Models for In-Context Reinforcement Learning (NeurIPS 2023)](https://proceedings.neurips.cc/paper_files/paper/2023/hash/92d3d2a9801211ca3693ccb2faa1316f-Abstract-Conference.html).
